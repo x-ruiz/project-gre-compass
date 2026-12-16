@@ -7,6 +7,7 @@ A GRE study tool with a frontend UI that displays study content. Scope, stack, a
 ```text
 gre-study-tool/
 ├── README.md
+├── OVERVIEW.md  # High-level project overview (specs hold the details)
 ├── frontend/    # UI (stack TBD)
 ├── specs/       # Design specs (specs/NN_<snake_case>.md)
 └── notes/       # Study notes and research
@@ -14,4 +15,4 @@ gre-study-tool/
 
 ## Status
 
-Scaffold only. Context and requirements to follow.
+See [OVERVIEW.md](./OVERVIEW.md) for the big picture. Scaffold only. Context and requirements to follow.
