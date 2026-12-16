@@ -4,7 +4,7 @@
 | :--- | :--- |
 | **Status** | `Approved` |
 | **Owner** | Xavier Ruiz |
-| **Component** | `gre-study-tool/app` · Python 3.11+, FastAPI, Jinja2 + HTMX, SQLite |
+| **Component** | `gre-study-tool/app` · Python 3.11+, FastAPI, Jinja2 (plain forms), SQLite |
 | **Archetype / Tier** | HTTP Service (local) · Full Spec (`10–15 TCs`) |
 | **Footprint (est.)** | ~14 files · ~650 changed lines (budget: ≤ 15 files, ≤ 800 lines; excl. lockfiles/generated) |
 | **Depends On** | none |
