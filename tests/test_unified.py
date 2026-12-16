@@ -113,3 +113,13 @@ def test_no_estimated_scores(seeded):  # TC-001/TC-003 Spec 22
     assert all(not p["est"] for p in metrics.score_series(c, "quant")) and len(metrics.score_series(c, "quant")) <= 1
     html = seeded.get("/").text
     assert "Why I miss questions" in html and "Accuracy, last 14 days" in html and "100%" in html
+
+
+def test_guide_out_of_coach(seeded):  # Spec 23
+    assert "Study guide" not in seeded.get("/coach").text and 'href="/guide"' in seeded.get("/").text
+    from app import ai
+    def boom():
+        raise ai.MissingKey("no key")
+    seeded.app.state.ai_client = boom
+    r = seeded.post("/coach/guide", data={"lessons": "x"})
+    assert r.status_code == 503 and "Test-day sheet" in r.text

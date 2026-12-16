@@ -1,7 +1,7 @@
 <!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>{% block title %}GRE Study Tool{% endblock %}</title><link rel="stylesheet" href="/static/style.css">{% block head %}{% endblock %}</head>
 <body><nav><span class="brand">GRE Tool</span>
-{% for href,label in [("/","Dashboard"),("/log","Log"),("/schedule","Schedule"),("/trophies","Trophies"),("/coach","Coach"),("/profile","Profile")] %}
+{% for href,label in [("/","Dashboard"),("/log","Log"),("/schedule","Schedule"),("/trophies","Trophies"),("/guide","Guide"),("/coach","Coach"),("/profile","Profile")] %}
 <a href="{{ href }}" class="{{ 'on' if path==href else '' }}">{{ label }}</a>{% endfor %}</nav>
 <main>{% block content %}{% endblock %}</main>
 {% if celebrate %}<div class="celebrate" id="cel"><div class="box"><div style="font-size:48px">🏆</div>

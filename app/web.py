@@ -204,6 +204,9 @@ def register(app: FastAPI) -> None:
             return render(request, "coach.html", status=502, **coach_ctx(f"Coaching failed, plan unchanged: {e}"))
         return RedirectResponse("/coach", status_code=303)
 
+    def guide_view(request: Request, status: int, error: str | None):
+        return render(request, "guide.html", status=status, error=error, sheet=guide.latest_sheet(conn), entries=list(reversed(guide.stored(conn))), tips=guide.tips(conn))
+
     @app.post("/coach/guide", response_class=HTMLResponse)
     async def coach_guide(request: Request):
         form = await request.form()
@@ -211,19 +214,19 @@ def register(app: FastAPI) -> None:
         try:
             guide.analyze(conn, app.state.ai_client(), str(form.get("lessons") or ""), files)
         except ai.MissingKey as e:
-            return render(request, "coach.html", status=503, **coach_ctx(str(e)))
+            return guide_view(request, 503, str(e))
         except guide.GuideError as e:
-            return render(request, "coach.html", status=e.status, **coach_ctx(e.message))
+            return guide_view(request, e.status, e.message)
         except ai.PlanInvalid as e:
-            return render(request, "coach.html", status=502, **coach_ctx("The analysis stayed too shallow, nothing was saved: " + "; ".join(e.violations[:4])))
+            return guide_view(request, 502, "The analysis stayed too shallow, nothing was saved: " + "; ".join(e.violations[:4]))
         except ai.AIError as e:
-            return render(request, "coach.html", status=502, **coach_ctx(f"The AI request failed, nothing was saved: {e}"))
+            return guide_view(request, 502, f"The AI request failed, nothing was saved: {e}")
         return RedirectResponse("/guide", status_code=303)
 
     @app.get("/guide", response_class=HTMLResponse)
     def guide_page(request: Request):
         ents = guide.stored(conn)
-        return render(request, "guide.html", sheet=guide.latest_sheet(conn), entries=list(reversed(ents)), tips=guide.tips(conn))
+        return render(request, "guide.html", sheet=guide.latest_sheet(conn), entries=list(reversed(ents)), tips=guide.tips(conn), error=None)
 
     @app.get("/guide.md", response_class=PlainTextResponse)
     def guide_md():
