@@ -1,0 +1,16 @@
+{% extends "base.html" %}{% block title %}Profile · GRE Tool{% endblock %}
+{% block content %}
+<h1>Your profile</h1><p class="sub">Upload your profile markdown. It seeds your baseline and drives your plan.</p>
+{% if ok %}<div class="ok">Profile imported. Baseline seeded.</div>{% endif %}
+{% if errors %}<div class="err"><b>Could not import the profile:</b><ul>{% for k,v in errors.items() %}<li><b>{{ k }}</b>: {{ v }}</li>{% endfor %}</ul></div>{% endif %}
+<div class="grid g2"><div class="card"><h2>Upload</h2>
+<form method="post" action="/profile" enctype="multipart/form-data"><input type="file" name="file" accept=".md,.markdown,text/markdown,text/plain" required>
+<p><button>Import profile</button></p></form></div>
+<div class="card"><h2>{% if profile %}Current profile{% else %}Required format{% endif %}</h2>
+{% if profile %}<p>Test date <b>{{ profile.test_date }}</b><br>Target Quant {{ profile.target_quant_lo }}–{{ profile.target_quant_hi }},
+Verbal {{ profile.target_verbal_lo }}–{{ profile.target_verbal_hi }}<br><span class="muted">Imported {{ profile.imported_at }}</span></p>
+{% else %}<p class="muted">The file needs these labelled lines:</p><ul class="muted">
+<li><code>Test date: Saturday, February 6, 2027</code></li><li><code>Aim: Quant 163–165, Verbal 157–160</code></li>
+<li>A <code>## Baseline …(September 2026…</code> heading with <code>Verbal 156, Quant 160, Analytical Writing 4.0</code></li>
+<li>Optional: <code>Quant section 1: 9/12 correct</code> lines</li></ul>{% endif %}</div></div>
+{% endblock %}

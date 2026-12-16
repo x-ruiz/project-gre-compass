@@ -1,0 +1,14 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>{% block title %}GRE Study Tool{% endblock %}</title><link rel="stylesheet" href="/static/style.css"></head>
+<body><nav><span class="brand">GRE Tool</span>
+{% for href,label in [("/","Dashboard"),("/log","Log"),("/schedule","Schedule"),("/trophies","Trophies"),("/coach","Coach"),("/profile","Profile")] %}
+<a href="{{ href }}" class="{{ 'on' if path==href else '' }}">{{ label }}</a>{% endfor %}</nav>
+<main>{% block content %}{% endblock %}</main>
+{% if celebrate %}<div class="celebrate" id="cel"><div class="box"><div style="font-size:48px">🏆</div>
+{% for t in celebrate %}<h1>{{ t.name }}</h1><p class="muted">{{ t.desc }}</p>{% endfor %}
+<form method="post" action="/trophies/seen"><button>Nice!</button></form></div></div>
+<div class="confetti" id="conf"></div>
+<script>(function(){var c=document.getElementById('conf'),cols=['#a855f7','#7c3aed','#f4f4f5','#fbbf24','#4ade80'];
+for(var i=0;i<70;i++){var e=document.createElement('i');e.style.left=Math.random()*100+'vw';e.style.background=cols[i%5];
+e.style.animationDelay=(Math.random()*1.2)+'s';e.style.animationDuration=(2+Math.random()*2)+'s';c.appendChild(e)}})();</script>{% endif %}
+</body></html>

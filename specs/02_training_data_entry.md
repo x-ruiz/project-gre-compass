@@ -2,7 +2,7 @@
 
 | Field | Value |
 | :--- | :--- |
-| **Status** | `Approved` |
+| **Status** | `Implemented` |
 | **Owner** | Xavier Ruiz |
 | **Component** | `gre-study-tool/app` · Python 3.11+, FastAPI, Jinja2, SQLite |
 | **Archetype / Tier** | HTTP Service (local) · Mini-Spec (`5–10 TCs`) |
@@ -105,7 +105,7 @@ flowchart LR
 | `date` | date | Not in the future; default today |
 | `type` | enum | `timed_set`, `mini_check`, `practice_test` |
 | `focus_topic` | topic | Optional; from the topic list |
-| `section` | enum | `quant` or `verbal`; one or two sections per result |
+| `section` | enum | `quant` or `verbal`; one to four section rows per result (n = 1 or 2 per section type) |
 | `correct`, `total`, `unanswered` | integers | `total` > 0 and `correct` + `unanswered` ≤ `total` |
 | `seconds` | integer | ≥ 0 time used for the section |
 | `scaled_quant`, `scaled_verbal` | integer | Optional, 130–170 |
