@@ -1,9 +1,12 @@
 {% extends "base.html" %}{% from "_day.html" import day_card with context %}{% block title %}Schedule · GRE Tool{% endblock %}
+{% block head %}{% if job.status == "running" %}<meta http-equiv="refresh" content="3">{% endif %}{% endblock %}
 {% block content %}
 <h1>Schedule</h1><p class="sub">Your week-by-week plan, generated from your profile.</p>
 {% if error %}<div class="err">{{ error }}</div>{% endif %}
-<div class="card" style="margin-bottom:16px"><form method="post" action="/plan/generate"><button>{{ 'Regenerate plan' if plan else 'Generate my plan' }}</button>
-<span class="muted"> Uses your Claude API key ({{ 'found' if has_key else 'ANTHROPIC_API_KEY not set' }}); takes about a minute.</span></form></div>
+{% if job.status == "running" %}<div class="card" style="margin-bottom:16px"><h2>Writing your plan…</h2>
+<div class="bar"><i style="width:{{ job.pct }}%"></i></div><p class="muted">{{ job.elapsed }}s elapsed · {{ job.chars }} characters received. This usually takes 2–5 minutes; the page updates itself.</p></div>
+{% else %}<div class="card" style="margin-bottom:16px"><form method="post" action="/plan/generate"><button>{{ 'Regenerate plan' if plan else 'Generate my plan' }}</button>
+<span class="muted"> Uses your Claude API key ({{ 'found' if has_key else 'ANTHROPIC_API_KEY not set' }}); takes a few minutes.</span></form></div>{% endif %}
 {% if plan %}{% if plan.assumptions %}<div class="card" style="margin-bottom:16px"><h2>Assumptions</h2><ul class="muted">{% for a in plan.assumptions %}<li>{{ a }}</li>{% endfor %}</ul></div>{% endif %}
 {% for w in weeks %}<div class="card" style="margin-bottom:12px"><h2>Week of {{ w.start }} · {{ w.theme }}</h2><p class="muted">Mini-check band: {{ w.check_band }}</p>
 {% for d in w.days %}{{ day_card(d) }}{% endfor %}</div>{% endfor %}

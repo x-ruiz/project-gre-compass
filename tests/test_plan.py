@@ -33,7 +33,8 @@ def test_missing_date_retries_then_fails(pc):  # TC-002
     fake = FakeAI(bad)
     use(pc, fake)
     r = pc.post("/plan/generate")
-    assert r.status_code == 502 and len(fake.calls) == 2
+    assert r.status_code == 303 and len(fake.calls) == 2
+    assert "broke these rules twice" in pc.get("/schedule").text
     assert plan_store.get_active(conn_of(pc)) is None
     assert "must appear exactly once" in fake.calls[1][1]
 
@@ -76,7 +77,8 @@ def test_client_error_keeps_previous(pc):  # TC-007
     use(pc, FakeAI(make_plan(TODAY, TEST)))
     pc.post("/plan/generate")
     use(pc, FakeAI(ai.AIError("boom")))
-    assert pc.post("/plan/generate").status_code == 502
+    assert pc.post("/plan/generate").status_code == 303
+    assert "The AI request failed" in pc.get("/schedule").text
     assert plan_store.get_active(conn_of(pc)) is not None
 
 
@@ -87,3 +89,41 @@ def test_prompt_contents(pc):  # TC-008
     system, user = fake.calls[0]
     assert "Include every calendar date" in system and "Never invent or generate practice questions" in system
     assert "realistic, not optimistic" in system and TEST.isoformat() in user and "Sample Learner" in user
+
+
+def test_progress_reported_while_running(pc):  # Spec 08 TC-001
+    pc.app.state.plan_job.update(status="running", chars=3000, started=__import__("time").time() - 5)
+    html = pc.get("/schedule").text
+    assert "Writing your plan" in html and "3000 characters" in html and 'http-equiv="refresh"' in html
+    j = pc.get("/plan/job").json()
+    assert j["status"] == "running" and j["chars"] == 3000
+
+
+def test_second_click_does_not_start_second_job(pc):  # Spec 08 TC-002
+    fake = FakeAI(make_plan(TODAY, TEST))
+    use(pc, fake)
+    pc.app.state.plan_job.update(status="running")
+    pc.post("/plan/generate")
+    assert fake.calls == []
+
+
+def test_job_done_status_and_unexpected_error(pc):  # Spec 08 TC-003
+    use(pc, FakeAI(make_plan(TODAY, TEST)))
+    pc.post("/plan/generate")
+    assert pc.get("/plan/job").json()["status"] == "done"
+    use(pc, FakeAI(RuntimeError("kaput")))
+    pc.post("/plan/generate")
+    j = pc.get("/plan/job").json()
+    assert j["status"] == "error" and "kaput" in j["error"]
+
+
+def test_threaded_job_completes(pc):  # Spec 08 TC-004
+    import time
+    pc.app.state.run_inline = False
+    use(pc, FakeAI(make_plan(TODAY, TEST)))
+    assert pc.post("/plan/generate").status_code == 303
+    for _ in range(50):
+        if pc.get("/plan/job").json()["status"] == "done":
+            break
+        time.sleep(0.1)
+    assert pc.get("/plan/job").json()["status"] == "done" and plan_store.get_active(conn_of(pc)) is not None

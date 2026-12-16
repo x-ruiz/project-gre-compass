@@ -15,7 +15,9 @@ def sample():
 
 @pytest.fixture
 def client(tmp_path):
-    return TestClient(create_app(tmp_path), follow_redirects=False)
+    app = create_app(tmp_path)
+    app.state.run_inline = True
+    return TestClient(app, follow_redirects=False)
 
 
 @pytest.fixture

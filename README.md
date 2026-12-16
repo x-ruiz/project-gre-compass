@@ -15,7 +15,7 @@ Data lives in `gre-study-tool/data/gre.db` (gitignored; override with `GRE_DATA_
 ## First-day flow
 
 1. Open the app and upload your profile on `/profile` (format below).
-2. Open `/schedule` and press **Generate my plan** (about a minute).
+2. Open `/schedule` and press **Generate my plan**; it runs in the background with a progress bar and takes a few minutes.
 3. Each day: mark the session done on the dashboard or schedule, log timed sets and errors on `/log`.
 4. Each Sunday: open `/coach`, press **Run weekly review**, read the verdict, and accept the proposed next week.
 
@@ -59,3 +59,4 @@ uv run pytest      # offline test suite
 | Date | Change |
 | :--- | :--- |
 | `2026-12-16` | Implemented Specs 01-07: foundation and profile import, data entry, dashboard, trophies and XP, AI plan generation, schedule view, weekly AI coaching. |
+| `2026-12-16` | Spec 08: plan generation runs as a background job with live progress and on-page errors. |

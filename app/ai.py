@@ -32,14 +32,18 @@ class ClaudeClient:
         import anthropic
         self._c = anthropic.Anthropic(api_key=api_key)
 
-    def complete(self, system: str, user: str, max_tokens: int = 24000) -> str:
+    def complete(self, system: str, user: str, max_tokens: int = 24000, on_progress=None) -> str:
+        parts: list[str] = []
         try:
             with self._c.messages.stream(model=config.ai_model(), max_tokens=max_tokens, system=system,
                                          messages=[{"role": "user", "content": user}]) as stream:
-                msg = stream.get_final_message()
+                for chunk in stream.text_stream:
+                    parts.append(chunk)
+                    if on_progress:
+                        on_progress(sum(len(x) for x in parts))
         except Exception as e:  # network, auth, rate limit
-            raise AIError(str(e)) from e
-        return "".join(b.text for b in msg.content if getattr(b, "type", "") == "text")
+            raise AIError(f"{type(e).__name__}: {e}") from e
+        return "".join(parts)
 
 
 def default_client() -> ClaudeClient:
@@ -72,6 +76,7 @@ PLAN_RULES = """You are a GRE coach writing a week-by-week plan. Hard rules:
 - Every block names a real official or established resource and section (ETS POWERPREP, ETS Official Guide, GregMat, Manhattan Prep). Never invent or generate practice questions.
 - Sequence quant topics by likely point yield for the learner's level and error patterns; include pacing drills, a weekly timed mini-check with a target band, and test-week logistics.
 - Be realistic, not optimistic: give honest bands, and name what would change them. Follow the learner's schedule constraints and disruptions (moves, on-call weeks) from the profile.
+- Keep the JSON compact: at most 2 blocks per day, terse strings (under 15 words each), no whitespace padding. A long reply is slow.
 - Put assumptions you made in `assumptions`. """ + SCHEMA_HELP
 
 
@@ -146,7 +151,7 @@ def build_plan_prompt(profile_md: str, today: date, test_date: date) -> tuple[st
     return PLAN_RULES, user
 
 
-def generate_plan(conn: sqlite3.Connection, client, today: date | None = None) -> dict:
+def generate_plan(conn: sqlite3.Connection, client, today: date | None = None, on_progress=None) -> dict:
     today = today or date.today()
     p = conn.execute("SELECT * FROM profile WHERE id=1").fetchone()
     if p is None:
@@ -156,7 +161,7 @@ def generate_plan(conn: sqlite3.Connection, client, today: date | None = None) -
     violations: list[str] = []
     for attempt in range(2):
         prompt = user if not violations else user + "\n\nYour previous plan violated these rules; fix them and return the full JSON again:\n- " + "\n- ".join(violations[:20])
-        text = client.complete(system, prompt)
+        text = client.complete(system, prompt, on_progress=on_progress) if on_progress else client.complete(system, prompt)
         try:
             plan = extract_json(text)
             violations = validate_plan(plan, today, test_date)

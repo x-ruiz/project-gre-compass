@@ -1,5 +1,7 @@
 """Routes for dashboard and trophies (and later plan, schedule, coaching)."""
 import os
+import threading
+import time
 from datetime import date
 
 from fastapi import FastAPI, HTTPException, Request
@@ -46,26 +48,57 @@ def register(app: FastAPI) -> None:
         weeks = []
         for w in (plan or {}).get("weeks", []):
             weeks.append({**w, "days": [{**d, "status": day_status(d, done, today)} for d in w["days"]]})
-        return dict(plan=plan, weeks=weeks, error=error, has_key=bool(os.environ.get("ANTHROPIC_API_KEY")))
+        job = dict(app.state.plan_job)
+        job["elapsed"] = int(time.time() - job["started"]) if job["status"] == "running" else 0
+        job["pct"] = min(95, round(job["chars"] / 300))  # ~30k chars is a full plan
+        if error is None and job["status"] == "error":
+            error = job["error"]
+        return dict(plan=plan, weeks=weeks, error=error, job=job, has_key=bool(os.environ.get("ANTHROPIC_API_KEY")))
 
     @app.get("/schedule", response_class=HTMLResponse)
     def schedule(request: Request):
         return render(request, "schedule.html", **schedule_ctx())
+
+    app.state.plan_job = {"status": "idle", "chars": 0, "started": 0.0, "attempt": 1, "error": None}
+    app.state.run_inline = False  # tests run the job synchronously
+    job_lock = threading.Lock()
+
+    def run_job():
+        job = app.state.plan_job
+        try:
+            ai.generate_plan(conn, app.state.ai_client(), on_progress=lambda n: job.update(chars=n))
+            job.update(status="done", error=None)
+        except ai.MissingKey as e:
+            job.update(status="error", error=str(e))
+        except ai.AIError as e:
+            job.update(status="error", error=f"The AI request failed: {e}. Your previous plan is unchanged; try again.")
+        except ai.PlanInvalid as e:
+            job.update(status="error", error="The model's plan broke these rules twice, so nothing was changed: " + "; ".join(e.violations[:6]))
+        except Exception as e:  # never leave the page spinning
+            job.update(status="error", error=f"Unexpected error: {type(e).__name__}: {e}")
 
     @app.post("/plan/generate", response_class=HTMLResponse)
     def plan_generate(request: Request):
         if prof.get_profile(conn) is None:
             return render(request, "schedule.html", status=409, **schedule_ctx("Import a profile first."))
         try:
-            ai.generate_plan(conn, app.state.ai_client())
+            app.state.ai_client()  # fail fast on a missing key
         except ai.MissingKey as e:
             return render(request, "schedule.html", status=503, **schedule_ctx(str(e)))
-        except ai.AIError as e:
-            return render(request, "schedule.html", status=502, **schedule_ctx(f"The AI request failed: {e}. Try again."))
-        except ai.PlanInvalid as e:
-            return render(request, "schedule.html", status=502,
-                          **schedule_ctx("The model's plan broke these rules twice, so nothing was changed: " + "; ".join(e.violations[:6])))
+        with job_lock:
+            if app.state.plan_job["status"] != "running":
+                app.state.plan_job.update(status="running", chars=0, started=time.time(), error=None)
+                if app.state.run_inline:
+                    run_job()
+                else:
+                    threading.Thread(target=run_job, daemon=True).start()
         return RedirectResponse("/schedule", status_code=303)
+
+    @app.get("/plan/job")
+    def plan_job():
+        j = dict(app.state.plan_job)
+        j["elapsed"] = int(time.time() - j["started"]) if j["status"] == "running" else 0
+        return j
 
     @app.get("/plan/status")
     def plan_status():
