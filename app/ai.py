@@ -31,6 +31,8 @@ usage_sink = None  # set by the app: callable(purpose, model, input_tokens, outp
 class ClaudeClient:
     """Thin streaming wrapper; the only network egress in the app."""
 
+    sink = None  # per-account usage recorder; falls back to the module sink
+
     def __init__(self, api_key: str):
         import anthropic
         self._c = anthropic.Anthropic(api_key=api_key)
@@ -57,9 +59,10 @@ class ClaudeClient:
         except Exception as e:  # network, auth, rate limit
             raise AIError(f"{type(e).__name__}: {e}") from e
         u = getattr(msg, "usage", None)
-        if usage_sink and u is not None:
+        sink = self.sink or usage_sink
+        if sink and u is not None:
             try:
-                usage_sink(tool["name"], config.ai_model(), u.input_tokens, u.output_tokens)
+                sink(tool["name"], config.ai_model(), u.input_tokens, u.output_tokens)
             except Exception:  # metering must never break a request
                 pass
         if msg.stop_reason == "max_tokens":
@@ -87,7 +90,7 @@ def strict_schema(node):
 def default_client() -> ClaudeClient:
     key = os.environ.get("ANTHROPIC_API_KEY")
     if not key:
-        raise MissingKey("ANTHROPIC_API_KEY is not set; export it in the shell that runs gre-tool")
+        raise MissingKey("ANTHROPIC_API_KEY is not set; export it in the shell that runs gre-compass")
     return ClaudeClient(key)
 
 

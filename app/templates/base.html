@@ -1,8 +1,8 @@
 <!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>{% block title %}GRE Study Tool{% endblock %}</title><link rel="stylesheet" href="/static/style.css">{% block head %}{% endblock %}</head>
-<body><nav><span class="brand">GRE Tool</span>
+<title>{% block title %}GRE Compass{% endblock %}</title><link rel="stylesheet" href="/static/style.css">{% block head %}{% endblock %}</head>
+<body><nav><span class="brand">GRE Compass</span>
 {% for href,label in [("/","Dashboard"),("/log","Log"),("/schedule","Schedule"),("/trophies","Trophies"),("/guide","Guide"),("/coach","Coach"),("/profile","Profile")] %}
-<a href="{{ href }}" class="{{ 'on' if path==href else '' }}">{{ label }}</a>{% endfor %}</nav>
+<a href="{{ href }}" class="{{ 'on' if path==href else '' }}">{{ label }}</a>{% endfor %}{% if user %}<span class="muted" style="margin-left:auto;font-size:12px">{{ user.email }}</span><form method="post" action="/auth/logout" style="display:inline"><button class="ghost" style="padding:2px 8px;font-size:12px">Sign out</button></form>{% endif %}</nav>
 <main>{% block content %}{% endblock %}</main>
 {% if celebrate %}<div class="celebrate" id="cel"><div class="box"><div style="font-size:48px">🏆</div>
 {% for t in celebrate %}<h1>{{ t.name }}</h1><p class="muted">{{ t.desc }}</p>{% endfor %}

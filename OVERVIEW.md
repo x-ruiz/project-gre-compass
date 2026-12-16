@@ -1,4 +1,4 @@
-# GRE Study Tool: Project Overview
+# GRE Compass: Project Overview
 
 High-level picture of the project. It does not replace the specs: each feature's contract, requirements, and test cases live in `specs/`, and this file only explains why they exist and how they fit together.
 
@@ -69,6 +69,7 @@ The generator is instructed to schedule official or established prep material (E
 | 22 | Dashboard redesign; scores only from entered scaled scores | Implemented |
 | 23 | Study guide leaves the Coach tab; lessons and rebuild live on the Guide page | Implemented |
 | 24 | Correct a wrong miss analysis and have the agent re-assess it; corrections are remembered | Implemented |
+| 25 | Google sign-in with a separate private database per account; opt-in, local mode unchanged | Implemented |
 
 ## Metrics the App Tracks
 
