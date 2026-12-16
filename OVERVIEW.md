@@ -4,7 +4,7 @@ High-level picture of the project. It does not replace the specs: each feature's
 
 ## Purpose
 
-A local-first web app that tracks one person's GRE prep and keeps them motivated until test day. It stores timed-set results, error logs, and daily sessions, shows whether scores are moving toward a target band, and rewards consistency. A weekly coaching loop with Claude Code turns the stored data into plan adjustments.
+A local-first web app that tracks one person's GRE prep and keeps them motivated until test day. It stores timed-set results, error logs, and daily sessions, shows whether scores are moving toward a target band, and rewards consistency. The app is AI-driven: when a learner uploads their profile, it generates a week-by-week plan and fills the schedule UI from it, then adjusts the plan weekly from the stored data.
 
 ## Who It Is For
 
@@ -25,20 +25,21 @@ The tool serves one learner at a time and is driven by a markdown **profile** th
 | Deliverable | Description | Owner |
 | :--- | :--- | :--- |
 | Tracking app | Local web app: data entry, dashboard, gamification | Specs 01-04 |
-| Prep plan | Week-by-week plan through test day, generated from the profile by Claude Code | Spec 05 |
-| Coaching loop | Weekly read of the app's data, trend interpretation, and plan adjustment | Spec 05 |
+| Prep plan | Week-by-week plan through test day, generated in the app by an AI model from the uploaded profile and stored as structured data | Spec 05 |
+| Schedule UI | Calendar and daily-session views filled from the generated plan | Spec 06 |
+| Coaching loop | Weekly AI read of the logged data, trend interpretation, and plan adjustment | Spec 07 |
 
-The plan uses official or established prep material (ETS, GregMat, Manhattan Prep), never AI-generated practice questions. AI is for planning, explanations, and error analysis.
+The generator is instructed to schedule official or established prep material (ETS, GregMat, Manhattan Prep) and never to produce practice questions itself. AI is for planning, explanations, and error analysis.
 
 ## How It Fits Together
 
 | Stage | What happens |
 | :--- | :--- |
 | 1. Profile in | The learner uploads their profile markdown; the app extracts baseline, targets, and test date and seeds the baseline result |
-| 2. Plan out | Claude Code reads the profile and writes the week-by-week plan |
+| 2. Plan out | The app sends the profile to an AI model, validates the structured plan it returns, stores it, and fills the schedule UI |
 | 3. Daily logging | The learner logs sessions, timed sets, mini-checks, practice tests, and errors in the app |
 | 4. Feedback | The dashboard shows trajectory, topic strengths, error and pacing trends, streaks, and the next trophy |
-| 5. Weekly coaching | Claude Code reads the exported data, interprets the week, and adjusts the next week's plan |
+| 5. Weekly coaching | The app's AI reads the week's data, interprets trends, and proposes an adjusted next week that the learner accepts or edits |
 
 ## Feature Areas and Spec Roadmap
 
@@ -48,7 +49,9 @@ The plan uses official or established prep material (ETS, GregMat, Manhattan Pre
 | 02 | Data entry: timed sets, error log with bulk entry, daily sessions, score report import | Planned |
 | 03 | Metrics and dashboard: score trajectory vs target band, topic accuracy, error and pacing trends, streak calendar | Planned |
 | 04 | Gamification: trophy case, XP and levels, next trophy, unlock celebration | Planned |
-| 05 | Plan generation and coaching loop: stored profile to plan, data export, weekly workflow | Planned |
+| 05 | AI plan generation: uploaded profile to a validated, stored week-by-week plan | Planned |
+| 06 | Schedule UI: calendar and daily-session views filled from the plan | Planned |
+| 07 | Weekly coaching: AI reads logged data, interprets trends, proposes plan changes | Planned |
 
 ## Metrics the App Tracks
 
@@ -56,13 +59,13 @@ Scores per timed check versus the target trajectory, accuracy by topic, error br
 
 ## Constraints and Non-Goals
 
-- Local only: no accounts, no cloud sync, no social features, no outbound network calls.
+- Local-first: no accounts, no cloud sync, no social features. The only outbound calls are the AI plan and coaching requests, made with the learner's own API key; nothing else leaves the machine.
 - No AI-generated practice questions inside the app.
 - Not a general flashcard app; it is a tracking and morale tool for one test date, plus a possible retake.
 
 ## Tech Direction
 
-Python 3.11+, FastAPI with server-rendered Jinja2 and HTMX, SQLite, run with `uv`. Dark, clean UI. Details and rationale are in Spec 01.
+Python 3.11+, FastAPI with server-rendered Jinja2 and HTMX, SQLite, run with `uv`, and the Claude API for plan generation and coaching (learner-supplied key). Dark, clean UI. Foundation details are in Spec 01.
 
 ## Risks and Open Questions
 
@@ -70,7 +73,8 @@ Python 3.11+, FastAPI with server-rendered Jinja2 and HTMX, SQLite, run with `uv
 | :--- | :--- |
 | Profile format is strict | Free-form prose can fail extraction; mitigated by field-level errors and a documented format |
 | Plan quality depends on honest data | Stale or missing logs weaken weekly coaching, so the loop asks for numbers constantly |
-| Export format for coaching | Decided in Spec 05 |
+| AI plan quality and cost | Generated plans can be over-optimistic or cite wrong resources; mitigated by schema validation, a realism-focused prompt, and edit or regenerate |
+| API key handling | The key must stay in the local environment, never in the repo or database |
 | Retake path | Reduced-intensity plan variant if the first attempt misses the target; scoped in Spec 05 |
 
 ## Source Material
