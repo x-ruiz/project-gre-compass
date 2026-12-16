@@ -163,7 +163,7 @@ def test_tool_schema_and_forced_call():  # Spec 05 §4.1 via structured output
     from app import ai
     from app import planner
     assert planner.OUTLINE_TOOL["name"] == "submit_outline" and "weeks" in planner.OUTLINE_TOOL["input_schema"]["required"]
-    assert planner.WEEK_TOOL["name"] == "submit_week" and ai.DAY_SCHEMA["properties"]["kind"]["enum"] == sorted(ai.KINDS)
+    assert planner.WEEK_TOOL["name"] == "submit_week" and planner.FOCUS_BLOCK["properties"]["type"]["enum"] == sorted(planner.COSTS)
 
 
 def test_truncated_reply_surfaces_clear_error(pc):

@@ -55,6 +55,8 @@ The generator is instructed to schedule official or established prep material (E
 | 08 | Plan generation progress: background job, live progress, on-page errors | Implemented |
 | 09 | Fast plan generation: code builds the calendar, parallel per-week model calls | Implemented |
 | 10 | Interactive schedule: month calendar, today card, action cards with done-when checklist | Implemented |
+| 11 | Time-boxed plan: block minutes, derived question counts, code-added review and log blocks | Implemented |
+| 12 | Plan adjustments: record what you actually did, replan the rest from tomorrow or today | Implemented |
 
 ## Metrics the App Tracks
 

@@ -86,12 +86,6 @@ def extract_json(text: str) -> dict:
     return json.loads(text[i:j + 1])
 
 
-_BLOCK = {"type": "object", "properties": {"topic": {"type": "string"}, "resource": {"type": "string"},
-          "count": {"type": "integer"}, "timed": {"type": "boolean"}, "done_when": {"type": "string"}},
-          "required": ["topic", "resource", "count", "timed", "done_when"]}
-DAY_SCHEMA = {"type": "object", "properties": {"date": {"type": "string", "description": "YYYY-MM-DD"},
-              "kind": {"type": "string", "enum": sorted(KINDS)}, "minutes": {"type": "integer"},
-              "blocks": {"type": "array", "items": _BLOCK}}, "required": ["date", "kind", "minutes", "blocks"]}
 def validate_day(day: dict, test_date: date) -> list[str]:
     v = []
     try:
@@ -118,6 +112,15 @@ def validate_day(day: dict, test_date: date) -> list[str]:
     if not isinstance(day.get("blocks"), list):
         v.append(f"{tag}: blocks must be a list")
         return v
+    mins_list = [b.get("minutes") for b in day["blocks"] if isinstance(b, dict)]
+    if mins_list and all(isinstance(m, int) for m in mins_list):  # time-boxed blocks (Spec 11)
+        total = sum(mins_list)
+        if kind in ("study", "check") and total != mins:
+            v.append(f"{tag}: blocks total {total} minutes but the day is {mins}")
+        elif kind == "practice_test" and not mins - 15 <= total <= mins:
+            v.append(f"{tag}: blocks total {total} minutes but the day is {mins}")
+        elif kind == "taper" and total > mins:
+            v.append(f"{tag}: taper blocks total {total} minutes, over {mins}")
     for b in day["blocks"]:
         if not isinstance(b, dict) or not str(b.get("topic", "")).strip() or not str(b.get("resource", "")).strip():
             v.append(f"{tag}: every block needs topic and resource")

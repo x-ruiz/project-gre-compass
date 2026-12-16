@@ -57,3 +57,6 @@ textarea{min-height:90px}svg text{fill:#a1a1aa;font-size:11px}
 .actions{display:flex;gap:10px;align-items:center;margin-top:14px;flex-wrap:wrap}.actions .progress{flex:1;min-width:120px}
 button.pulse{box-shadow:0 0 0 0 #a855f7aa;animation:pulse 1.6s infinite}@keyframes pulse{70%{box-shadow:0 0 0 10px #a855f700}}
 details.notes{margin-top:16px}details.notes summary{cursor:pointer;color:#d8b4fe}
+.cell.s-different{background:#2a2410}.cell.s-different::after{content:"✎";position:absolute;top:4px;right:7px;color:var(--warn)}
+.cell.s-skipped{background:#2a1014}.cell.s-skipped::after{content:"↷";position:absolute;top:4px;right:7px;color:var(--bad)}
+.panel label{margin-top:10px}details.notes form{margin-top:8px}

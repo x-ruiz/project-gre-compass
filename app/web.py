@@ -2,7 +2,7 @@
 import os
 import threading
 import time
-from datetime import date
+from datetime import date, timedelta
 
 from fastapi import FastAPI, HTTPException, Request
 from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse
@@ -34,24 +34,30 @@ def register(app: FastAPI) -> None:
                       unans_svg=charts.line_svg([x["unanswered"] for x in d["pacing"]], "Unanswered per quant section", "#f87171"),
                       today_day=today_day(conn))
 
-    def day_status(day: dict, done: set[str], today: str) -> str:
-        if day["date"] in done:
-            return "done"
+    def day_status(day: dict, sessions: dict, today: str) -> str:
+        s = sessions.get(day["date"])
+        if s is not None:
+            if s["outcome"] == "skipped" or not s["completed"]:
+                return "skipped"
+            return "different" if s["outcome"] == "different" else "done"
         if day["date"] == today:
             return "today"
         return "missed" if day["date"] < today and day.get("kind") != "rest" else "upcoming"
 
     def schedule_ctx(error: str | None = None, selected: str | None = None):
         plan = plan_store.get_active(conn)
-        done = metrics.completed_dates(conn)
+        sessions = {r["date"]: r for r in conn.execute("SELECT * FROM study_session")}
         today = date.today().isoformat()
         weeks, cal_days = [], {}
         for w in (plan or {}).get("weeks", []):
-            weeks.append({**w, "days": [{**d, "status": day_status(d, done, today)} for d in w["days"]]})
+            weeks.append({**w, "days": [{**d, "status": day_status(d, sessions, today)} for d in w["days"]]})
             for d in weeks[-1]["days"]:
                 cal_days[d["date"]] = {"kind": d["kind"], "minutes": d["minutes"], "status": d["status"],
-                                       "blocks": d.get("blocks", []), "theme": w.get("theme", ""), "check_band": w.get("check_band", "")}
-        cal = {"days": cal_days, "today": today, "selected": selected or "",
+                                       "blocks": d.get("blocks", []), "theme": w.get("theme", ""), "check_band": w.get("check_band", ""),
+                                       "actual": ({"outcome": sessions[d["date"]]["outcome"], "note": sessions[d["date"]]["actual_note"] or "",
+                                                   "minutes": sessions[d["date"]]["minutes"], "topic": sessions[d["date"]]["focus_topic"] or ""}
+                                                  if d["date"] in sessions else None)}
+        cal = {"days": cal_days, "today": today, "selected": selected or "", "topics": entry.TOPICS,
                "milestones": {m["date"]: m["rule"] for m in (plan or {}).get("milestones", []) if isinstance(m, dict) and "date" in m}}
         job = dict(app.state.plan_job)
         job["elapsed"] = int(time.time() - job["started"]) if job["status"] == "running" else 0
@@ -61,18 +67,18 @@ def register(app: FastAPI) -> None:
         return dict(plan=plan, weeks=weeks, cal=cal, error=error, job=job, has_key=bool(os.environ.get("ANTHROPIC_API_KEY")))
 
     @app.get("/schedule", response_class=HTMLResponse)
-    def schedule(request: Request, d: str | None = None):
-        return render(request, "schedule.html", **schedule_ctx(selected=d))
+    def schedule(request: Request, d: str | None = None, adjusted: int = 0):
+        return render(request, "schedule.html", adjusted=bool(adjusted), **schedule_ctx(selected=d))
 
     app.state.plan_job = {"status": "idle", "chars": 0, "started": 0.0, "step": 0, "steps": 0, "error": None}
     app.state.run_inline = False  # tests run the job synchronously
     job_lock = threading.Lock()
 
-    def run_job():
+    def run_job(replan_from: date | None = None):
         job = app.state.plan_job
         try:
             planner.generate_plan(conn, app.state.ai_client(), on_progress=lambda n: job.update(chars=n),
-                                  on_step=lambda d, t: job.update(step=d, steps=t))
+                                  on_step=lambda d, t: job.update(step=d, steps=t), replan_from=replan_from)
             job.update(status="done", error=None)
         except ai.MissingKey as e:
             job.update(status="error", error=str(e))
@@ -83,8 +89,7 @@ def register(app: FastAPI) -> None:
         except Exception as e:  # never leave the page spinning
             job.update(status="error", error=f"Unexpected error: {type(e).__name__}: {e}")
 
-    @app.post("/plan/generate", response_class=HTMLResponse)
-    def plan_generate(request: Request):
+    def start_job(request: Request, replan_from: date | None):
         if prof.get_profile(conn) is None:
             return render(request, "schedule.html", status=409, **schedule_ctx("Import a profile first."))
         try:
@@ -95,10 +100,20 @@ def register(app: FastAPI) -> None:
             if app.state.plan_job["status"] != "running":
                 app.state.plan_job.update(status="running", chars=0, step=0, steps=0, started=time.time(), error=None)
                 if app.state.run_inline:
-                    run_job()
+                    run_job(replan_from)
                 else:
-                    threading.Thread(target=run_job, daemon=True).start()
+                    threading.Thread(target=run_job, args=(replan_from,), daemon=True).start()
         return RedirectResponse("/schedule", status_code=303)
+
+    @app.post("/plan/generate", response_class=HTMLResponse)
+    def plan_generate(request: Request):
+        return start_job(request, None)  # from today; earlier days are preserved
+
+    @app.post("/plan/replan", response_class=HTMLResponse)
+    async def plan_replan(request: Request):
+        form = await request.form()
+        start = date.today() + (timedelta(days=1) if form.get("from", "tomorrow") == "tomorrow" else timedelta(0))
+        return start_job(request, start)
 
     @app.get("/plan/job")
     def plan_job():
@@ -122,10 +137,45 @@ def register(app: FastAPI) -> None:
         topic = next((b["topic"].lower() for b in day.get("blocks", []) if b.get("topic", "").lower() in entry.TOPICS), None)
         with conn:
             conn.execute("INSERT INTO study_session (date,completed,minutes,focus_topic,planned_minutes) VALUES (?,1,?,?,?)"
-                         " ON CONFLICT(date) DO UPDATE SET completed=1, planned_minutes=excluded.planned_minutes",
+                         " ON CONFLICT(date) DO UPDATE SET completed=1, outcome='plan', actual_note=NULL, planned_minutes=excluded.planned_minutes",
                          (d, day.get("minutes", 60), topic, day.get("minutes", 60)))
         after_write(app)
         return RedirectResponse(f"/schedule?d={d}", status_code=303)
+
+    @app.post("/schedule/day/{d}/actual", response_class=HTMLResponse)
+    async def day_actual(request: Request, d: str):
+        _plan_day(d)
+        form = dict((await request.form()).items())
+        errors = {}
+        outcome = form.get("outcome", "different")
+        if outcome not in ("different", "skipped"):
+            errors["outcome"] = "must be different or skipped"
+        try:
+            if date.fromisoformat(d) > date.today():
+                errors["date"] = "cannot record a future day"
+        except ValueError:
+            errors["date"] = "invalid date"
+        try:
+            minutes = int(form.get("minutes") or 0)
+            if not 0 <= minutes <= 600:
+                raise ValueError
+        except ValueError:
+            errors["minutes"] = "must be 0-600"
+            minutes = 0
+        topic = (form.get("topic") or "").strip().lower() or None
+        if topic and topic not in entry.TOPICS:
+            errors["topic"] = "unknown topic"
+        note = (form.get("note") or "").strip()[:500]
+        if errors:
+            return render(request, "schedule.html", status=422, **schedule_ctx("; ".join(f"{k}: {v}" for k, v in errors.items()), selected=d))
+        completed = 1 if outcome == "different" else 0
+        with conn:
+            conn.execute("INSERT INTO study_session (date,completed,minutes,focus_topic,outcome,actual_note) VALUES (?,?,?,?,?,?)"
+                         " ON CONFLICT(date) DO UPDATE SET completed=excluded.completed, minutes=excluded.minutes,"
+                         " focus_topic=excluded.focus_topic, outcome=excluded.outcome, actual_note=excluded.actual_note",
+                         (d, completed, minutes if completed else 0, topic, outcome, note))
+        after_write(app)
+        return RedirectResponse(f"/schedule?d={d}&adjusted=1", status_code=303)
 
     @app.post("/schedule/day/{d}/undo")
     def day_undo(d: str):

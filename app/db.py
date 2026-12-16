@@ -48,6 +48,7 @@ CREATE TABLE study_session (
     (3, "CREATE TABLE trophy_unlock (trophy_id TEXT PRIMARY KEY, unlocked_at TEXT NOT NULL, seen INTEGER NOT NULL DEFAULT 0);"),
     (4, "CREATE TABLE plan (id INTEGER PRIMARY KEY AUTOINCREMENT, created_at TEXT NOT NULL, active INTEGER NOT NULL DEFAULT 1, body TEXT NOT NULL);"),
     (5, "CREATE TABLE coach_report (id INTEGER PRIMARY KEY AUTOINCREMENT, created_at TEXT NOT NULL, body TEXT NOT NULL, accepted INTEGER NOT NULL DEFAULT 0, superseded INTEGER NOT NULL DEFAULT 0);"),
+    (6, "ALTER TABLE study_session ADD COLUMN outcome TEXT NOT NULL DEFAULT 'plan'; ALTER TABLE study_session ADD COLUMN actual_note TEXT;"),
 ]
 
 

@@ -3,9 +3,13 @@
 {% block content %}
 <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px">
 <div><h1>Schedule</h1><p class="sub" style="margin:0 0 14px">Pick a day. Do the cards. Tick the finish line.</p></div>
-{% if job.status != "running" %}<form method="post" action="/plan/generate"><button class="ghost" title="{{ 'Uses your Claude API key' if has_key else 'ANTHROPIC_API_KEY not set' }}">{{ 'Regenerate plan' if plan else 'Generate my plan' }}</button></form>{% endif %}
+{% if job.status != "running" %}<div style="display:flex;gap:8px;flex-wrap:wrap" title="{{ 'Uses your Claude API key' if has_key else 'ANTHROPIC_API_KEY not set' }}">
+{% if plan %}<form method="post" action="/plan/replan"><input type="hidden" name="from" value="tomorrow"><button class="{{ '' if adjusted else 'ghost' }}">Replan from tomorrow</button></form>
+<form method="post" action="/plan/replan"><input type="hidden" name="from" value="today"><button class="ghost">Replan from today</button></form>
+{% else %}<form method="post" action="/plan/generate"><button>Generate my plan</button></form>{% endif %}</div>{% endif %}
 </div>
 {% if error %}<div class="err">{{ error }}</div>{% endif %}
+{% if adjusted and job.status != "running" %}<div class="ok">Saved. Want the rest of the plan to adapt to what you actually did? Use <b>Replan from tomorrow</b>; days before then stay as they are.</div>{% endif %}
 {% if job.status == "running" %}<div class="card" style="margin-bottom:16px"><h2>Writing your plan…</h2>
 <div class="bar"><i style="width:{{ job.pct }}%"></i></div><p class="muted">Step {{ job.step }} of {{ job.steps or '…' }} · {{ job.elapsed }}s elapsed. Usually under a minute; this page updates itself.</p></div>{% endif %}
 
@@ -76,7 +80,10 @@ function renderPanel(){
   if(info.minutes)head.appendChild(h('span','chip','⏳ '+info.minutes+' min'));
   if(info.status==='done')head.appendChild(h('span','chip good','✓ done'));
   if(info.status==='missed')head.appendChild(h('span','chip bad','missed'));
+  if(info.status==='skipped')head.appendChild(h('span','chip bad','skipped'));
+  if(info.status==='different')head.appendChild(h('span','chip warn','✎ did something different'));
   p.appendChild(head);
+  if(info.actual&&(info.actual.note||info.actual.outcome!=='plan'))p.appendChild(h('div','chip','You did: '+(info.actual.note||info.actual.outcome)+(info.actual.minutes?' · '+info.actual.minutes+' min':'')+(info.actual.topic?' · '+info.actual.topic:'')));
   if(info.theme)p.appendChild(h('p','muted','Week: '+info.theme+(info.check_band?' · check band '+info.check_band:'')));
   if(D.milestones[sel])p.appendChild(h('div','chip','🚩 '+D.milestones[sel]));
   var total=info.blocks.length, ticks=0, boxes=[];
@@ -85,7 +92,8 @@ function renderPanel(){
     top.appendChild(h('span','em',emoji(b.topic)));top.appendChild(h('h3',null,b.topic));card.appendChild(top);
     var chips=h('div','chips');
     if(b.resource)chips.appendChild(h('span','chip','📘 '+b.resource));
-    if(b.count)chips.appendChild(h('span','chip','❓ '+b.count+' questions'));
+    if(b.minutes)chips.appendChild(h('span','chip','⏳ '+b.minutes+' min'));
+    if(b.count)chips.appendChild(h('span','chip','❓ about '+b.count+' questions'));
     chips.appendChild(h('span','chip',b.timed?'⏱ timed':'🧘 untimed'));card.appendChild(chips);
     if(b.done_when){
       var lab=h('label','done'), cb=document.createElement('input');cb.type='checkbox';cb.checked=get(key(sel,i));
@@ -103,6 +111,15 @@ function renderPanel(){
     else{btn=h('button',null,'Mark day done');btn.onclick=function(){post('/schedule/day/'+sel+'/done')}}
     act.appendChild(btn)}
   p.appendChild(act);
+  if(info.kind!=='rest' && sel<=today){
+    var det=document.createElement('details');det.className='notes';var sm=h('summary',null,'I did something different (or skipped)');det.appendChild(sm);
+    var f=document.createElement('form');f.method='post';f.action='/schedule/day/'+sel+'/actual';
+    function field(label,el){var l=h('label',null,label);f.appendChild(l);f.appendChild(el);return el}
+    var oc=document.createElement('select');oc.name='outcome';[['different','I did something else'],['skipped','I skipped it']].forEach(function(o){var op=h('option',null,o[1]);op.value=o[0];oc.appendChild(op)});field('What happened',oc);
+    var note=document.createElement('textarea');note.name='note';note.placeholder='e.g. 40 min of reading comprehension instead of geometry';note.maxLength=500;if(info.actual)note.value=info.actual.note||'';field('What I actually did',note);
+    var mi=document.createElement('input');mi.name='minutes';mi.type='number';mi.min=0;mi.max=600;mi.value=info.actual&&info.actual.minutes?info.actual.minutes:60;field('Minutes',mi);
+    var tp=document.createElement('select');tp.name='topic';var o0=h('option',null,'(no single topic)');o0.value='';tp.appendChild(o0);D.topics.forEach(function(t){var op=h('option',null,t);op.value=t;tp.appendChild(op)});field('Main topic',tp);
+    var sb=h('button',null,'Save what I did');sb.type='submit';var pw=h('p');pw.appendChild(sb);f.appendChild(pw);det.appendChild(f);p.appendChild(det)}
   function update(){var n=boxes.filter(function(x){return x.checked}).length;fill.style.width=(boxes.length?100*n/boxes.length:(info.status==='done'?100:0))+'%';
     cap.textContent=boxes.length?n+' of '+boxes.length+' finish lines ticked':'';
     if(btn&&info.status!=='done')btn.classList.toggle('pulse',boxes.length>0&&n===boxes.length)}
