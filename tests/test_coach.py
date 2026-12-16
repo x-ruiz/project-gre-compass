@@ -5,7 +5,7 @@ import pytest
 
 from app import coach, plan_store
 from .conftest import conn_of
-from .helpers import FakeAI, make_plan
+from .helpers import FakeAI, PlanFake, make_plan
 from .test_plan import TODAY, TEST, pc, use
 
 
@@ -24,7 +24,7 @@ def report(plan, today=TODAY, n=7):
 
 @pytest.fixture
 def planned(pc):
-    use(pc, FakeAI(make_plan(TODAY, TEST)))
+    use(pc, PlanFake())
     pc.post("/plan/generate")
     return pc
 
@@ -84,6 +84,6 @@ def test_verdict_values(planned):  # TC-007
 def test_superseded_accept_conflicts(planned):  # TC-008
     run(planned, report(plan_store.get_active(conn_of(planned))))
     rid = conn_of(planned).execute("SELECT id FROM coach_report").fetchone()[0]
-    use(planned, FakeAI(make_plan(TODAY, TEST)))
+    use(planned, PlanFake())
     planned.post("/plan/generate")
     assert planned.post(f"/coach/{rid}/accept").status_code == 409

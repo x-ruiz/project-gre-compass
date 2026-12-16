@@ -7,7 +7,7 @@ from datetime import date
 from fastapi import FastAPI, HTTPException, Request
 from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse
 
-from . import ai, charts, coach, entry, metrics, plan_store, profile as prof, trophies
+from . import ai, charts, coach, entry, metrics, plan_store, planner, profile as prof, trophies
 
 
 def today_day(conn):
@@ -50,7 +50,7 @@ def register(app: FastAPI) -> None:
             weeks.append({**w, "days": [{**d, "status": day_status(d, done, today)} for d in w["days"]]})
         job = dict(app.state.plan_job)
         job["elapsed"] = int(time.time() - job["started"]) if job["status"] == "running" else 0
-        job["pct"] = min(95, round(job["chars"] / 300))  # ~30k chars is a full plan
+        job["pct"] = round(100 * job["step"] / job["steps"]) if job["steps"] else 0
         if error is None and job["status"] == "error":
             error = job["error"]
         return dict(plan=plan, weeks=weeks, error=error, job=job, has_key=bool(os.environ.get("ANTHROPIC_API_KEY")))
@@ -59,14 +59,15 @@ def register(app: FastAPI) -> None:
     def schedule(request: Request):
         return render(request, "schedule.html", **schedule_ctx())
 
-    app.state.plan_job = {"status": "idle", "chars": 0, "started": 0.0, "attempt": 1, "error": None}
+    app.state.plan_job = {"status": "idle", "chars": 0, "started": 0.0, "step": 0, "steps": 0, "error": None}
     app.state.run_inline = False  # tests run the job synchronously
     job_lock = threading.Lock()
 
     def run_job():
         job = app.state.plan_job
         try:
-            ai.generate_plan(conn, app.state.ai_client(), on_progress=lambda n: job.update(chars=n))
+            planner.generate_plan(conn, app.state.ai_client(), on_progress=lambda n: job.update(chars=n),
+                                  on_step=lambda d, t: job.update(step=d, steps=t))
             job.update(status="done", error=None)
         except ai.MissingKey as e:
             job.update(status="error", error=str(e))
@@ -87,7 +88,7 @@ def register(app: FastAPI) -> None:
             return render(request, "schedule.html", status=503, **schedule_ctx(str(e)))
         with job_lock:
             if app.state.plan_job["status"] != "running":
-                app.state.plan_job.update(status="running", chars=0, started=time.time(), error=None)
+                app.state.plan_job.update(status="running", chars=0, step=0, steps=0, started=time.time(), error=None)
                 if app.state.run_inline:
                     run_job()
                 else:

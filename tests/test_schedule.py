@@ -4,13 +4,13 @@ import pytest
 
 from app import metrics
 from .conftest import conn_of
-from .helpers import FakeAI, make_plan
+from .helpers import FakeAI, PlanFake, make_plan
 from .test_plan import TODAY, TEST, pc, use
 
 
 @pytest.fixture
 def planned(pc):
-    use(pc, FakeAI(make_plan(TODAY, TEST)))
+    use(pc, PlanFake())
     pc.post("/plan/generate")
     return pc
 

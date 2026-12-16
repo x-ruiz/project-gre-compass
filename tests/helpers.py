@@ -43,3 +43,34 @@ class FakeAI:
             from app import ai
             return ai.extract_json(r)
         return r
+
+
+class PlanFake:
+    """Fake model for the two-stage planner: answers submit_outline and submit_week from the prompt."""
+
+    def __init__(self, outline_patch=None, week_patch=None):
+        self.calls = []
+        self.outline_patch, self.week_patch = outline_patch, week_patch
+        self.week_calls = 0
+
+    def complete_json(self, system, user, tool, max_tokens=0, on_progress=None):
+        import re
+        self.calls.append((tool["name"], system, user))
+        if on_progress:
+            on_progress(100)
+        if tool["name"] == "submit_outline":
+            starts = json.loads(re.search(r"WEEK STARTS \(Mondays\): (\[.*?\])", user).group(1).replace("'", '"'))
+            today = date.fromisoformat(re.search(r"Today is (\d{4}-\d{2}-\d{2})", user).group(1))
+            test = date.fromisoformat(re.search(r"Test date (\d{4}-\d{2}-\d{2})", user).group(1))
+            sats = [today + timedelta(i) for i in range((test - today).days - 3)]
+            sats = [d.isoformat() for d in sats if d.weekday() == 5][:2]
+            out = {"assumptions": ["a"], "practice_test_dates": sats, "milestones": [{"date": test.isoformat(), "rule": "r"}],
+                   "contingency": "retake",
+                   "weeks": [{"start": s, "theme": "t", "check_band": "Q158-161", "check_date": (date.fromisoformat(s) + timedelta(days=2)).isoformat(),
+                              "focus": ["geometry"]} for s in starts]}
+            return self.outline_patch(out) if self.outline_patch else out
+        self.week_calls += 1
+        dates = json.JSONDecoder().raw_decode(user.split("DATES:\n", 1)[1])[0]
+        out = {"days": [{"date": d["date"], "blocks": [{"topic": "geometry", "resource": "ETS Official Guide ch.3", "count": 10,
+                                                           "timed": d["kind"] != "study", "done_when": "80%"}]} for d in dates]}
+        return self.week_patch(out, self.week_calls) if self.week_patch else out

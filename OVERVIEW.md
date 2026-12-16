@@ -53,6 +53,7 @@ The generator is instructed to schedule official or established prep material (E
 | 06 | Schedule UI: calendar and daily-session views filled from the plan | Implemented |
 | 07 | Weekly coaching: AI reads logged data, interprets trends, proposes plan changes | Implemented |
 | 08 | Plan generation progress: background job, live progress, on-page errors | Implemented |
+| 09 | Fast plan generation: code builds the calendar, parallel per-week model calls | Implemented |
 
 ## Metrics the App Tracks
 

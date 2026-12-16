@@ -1,4 +1,4 @@
-"""Claude client, plan generation, and plan validation (Spec 05)."""
+"""Claude client and plan validation (Specs 05, 09)."""
 import json
 import os
 import re
@@ -76,31 +76,6 @@ _BLOCK = {"type": "object", "properties": {"topic": {"type": "string"}, "resourc
 DAY_SCHEMA = {"type": "object", "properties": {"date": {"type": "string", "description": "YYYY-MM-DD"},
               "kind": {"type": "string", "enum": sorted(KINDS)}, "minutes": {"type": "integer"},
               "blocks": {"type": "array", "items": _BLOCK}}, "required": ["date", "kind", "minutes", "blocks"]}
-PLAN_TOOL = {"name": "submit_plan", "description": "Submit the complete week-by-week GRE plan.",
-             "input_schema": {"type": "object", "properties": {
-                 "generated_for": {"type": "string"}, "assumptions": {"type": "array", "items": {"type": "string"}},
-                 "weeks": {"type": "array", "items": {"type": "object", "properties": {
-                     "start": {"type": "string", "description": "a Monday, YYYY-MM-DD"}, "theme": {"type": "string"},
-                     "check_band": {"type": "string"}, "days": {"type": "array", "items": DAY_SCHEMA}},
-                     "required": ["start", "theme", "check_band", "days"]}},
-                 "milestones": {"type": "array", "items": {"type": "object", "properties": {
-                     "date": {"type": "string"}, "rule": {"type": "string"}}, "required": ["date", "rule"]}},
-                 "contingency": {"type": "string"}},
-                 "required": ["generated_for", "assumptions", "weeks", "milestones", "contingency"]}}
-SCHEMA_HELP = "Submit the finished plan by calling the submit_plan tool."
-
-PLAN_RULES = """You are a GRE coach writing a week-by-week plan. Hard rules:
-- Include every calendar date from the start date through the test date, each exactly once.
-- Weekday days of kind study or check total exactly 60 minutes. Study days on any day are at most 60 minutes.
-- Full practice tests (kind practice_test, up to 240 minutes) only on Saturday or Sunday; schedule at least two before the test date, none in the final 3 days.
-- Final 3 days before the test are kind taper (30 minutes or less); the test date is kind rest.
-- Every block names a real official or established resource and section (ETS POWERPREP, ETS Official Guide, GregMat, Manhattan Prep). Never invent or generate practice questions.
-- Sequence quant topics by likely point yield for the learner's level and error patterns; include pacing drills, a weekly timed mini-check with a target band, and test-week logistics.
-- Be realistic, not optimistic: give honest bands, and name what would change them. Follow the learner's schedule constraints and disruptions (moves, on-call weeks) from the profile.
-- Keep the JSON compact: at most 2 blocks per day, terse strings (under 15 words each), no whitespace padding. A long reply is slow.
-- Put assumptions you made in `assumptions`. """ + SCHEMA_HELP
-
-
 def validate_day(day: dict, test_date: date) -> list[str]:
     v = []
     try:
@@ -164,33 +139,3 @@ def validate_plan(plan: dict, start: date, test_date: date) -> list[str]:
         if k not in plan:
             v.append(f"missing {k}")
     return v
-
-
-def build_plan_prompt(profile_md: str, today: date, test_date: date) -> tuple[str, str]:
-    user = (f"Today is {today.isoformat()} ({today.strftime('%A')}). The test date is {test_date.isoformat()}. "
-            f"Plan from {today.isoformat()} through {test_date.isoformat()}.\n\nLEARNER PROFILE (markdown):\n\n{profile_md}")
-    return PLAN_RULES, user
-
-
-def generate_plan(conn: sqlite3.Connection, client, today: date | None = None, on_progress=None) -> dict:
-    today = today or date.today()
-    p = conn.execute("SELECT * FROM profile WHERE id=1").fetchone()
-    if p is None:
-        raise LookupError("no profile imported")
-    test_date = date.fromisoformat(p["test_date"])
-    system, user = build_plan_prompt(p["raw_markdown"], today, test_date)
-    violations: list[str] = []
-    for attempt in range(2):
-        prompt = user if not violations else user + "\n\nYour previous plan violated these rules; fix them and return the full JSON again:\n- " + "\n- ".join(violations[:20])
-        try:
-            plan = client.complete_json(system, prompt, PLAN_TOOL, on_progress=on_progress)
-            violations = validate_plan(plan, today, test_date)
-        except ValueError as e:
-            plan, violations = {}, [f"output was not valid JSON: {e}"]
-        if not violations:
-            plan.setdefault("generated_for", today.isoformat())
-            plan_store.save_active(conn, plan)
-            conn.execute("UPDATE coach_report SET superseded=1 WHERE accepted=0")
-            conn.commit()
-            return plan
-    raise PlanInvalid(violations)

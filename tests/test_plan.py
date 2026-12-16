@@ -4,7 +4,7 @@ import pytest
 
 from app import ai, plan_store
 from .conftest import conn_of
-from .helpers import FakeAI, make_plan
+from .helpers import FakeAI, PlanFake, make_plan
 
 TODAY = date.today()
 TEST = TODAY + timedelta(days=21)
@@ -21,51 +21,69 @@ def use(client, fake):
     client.app.state.ai_client = lambda: fake
 
 
-def test_generate_stores_active(pc):  # TC-001
-    use(pc, FakeAI(make_plan(TODAY, TEST)))
+def test_generate_stores_active(pc):  # Spec 05 TC-001, Spec 09 TC-001
+    use(pc, PlanFake())
     assert pc.post("/plan/generate").status_code == 303
-    assert plan_store.get_active(conn_of(pc)) is not None
+    plan = plan_store.get_active(conn_of(pc))
+    assert plan is not None and not ai.validate_plan(plan, TODAY, TEST)
+    assert pc.get("/plan/job").json()["status"] == "done"
 
 
-def test_missing_date_retries_then_fails(pc):  # TC-002
-    bad = make_plan(TODAY, TEST)
-    bad["weeks"][0]["days"].pop(1)
-    fake = FakeAI(bad)
+def test_kinds_and_minutes_come_from_code(pc):  # Spec 09 TC-002
+    use(pc, PlanFake())
+    pc.post("/plan/generate")
+    days = plan_store.days(plan_store.get_active(conn_of(pc)))
+    assert days[TEST.isoformat()]["kind"] == "rest" and days[TEST.isoformat()]["blocks"] == []
+    assert days[(TEST - timedelta(days=1)).isoformat()]["kind"] == "taper"
+    assert sum(1 for d in days.values() if d["kind"] == "practice_test") >= 2
+    assert all(d["minutes"] == 60 for d in days.values() if d["kind"] in ("study", "check") and date.fromisoformat(d["date"]).weekday() < 5)
+
+
+def test_week_calls_are_parallel_not_per_day(pc):  # Spec 09 TC-003
+    fake = PlanFake()
     use(pc, fake)
-    r = pc.post("/plan/generate")
-    assert r.status_code == 303 and len(fake.calls) == 2
+    pc.post("/plan/generate")
+    names = [c[0] for c in fake.calls]
+    assert names.count("submit_outline") == 1 and names.count("submit_week") <= 5 and len(names) < 8
+
+
+def test_bad_outline_retries_then_fails(pc):  # Spec 09 TC-004
+    fake = PlanFake(outline_patch=lambda o: {**o, "practice_test_dates": []})
+    use(pc, fake)
+    pc.post("/plan/generate")
     assert "broke these rules twice" in pc.get("/schedule").text
-    assert plan_store.get_active(conn_of(pc)) is None
-    assert "must appear exactly once" in fake.calls[1][1]
+    assert [c[0] for c in fake.calls] == ["submit_outline", "submit_outline"]
+    assert "Fix these problems" in fake.calls[1][2] and plan_store.get_active(conn_of(pc)) is None
 
 
-def test_long_weekday_rejected(pc):  # TC-003
-    p = make_plan(TODAY, TEST)
-    wd = next(d for w in p["weeks"] for d in w["days"] if d["kind"] == "study" and date.fromisoformat(d["date"]).weekday() < 5)
-    wd["minutes"] = 90
-    assert any("exactly 60" in v for v in ai.validate_plan(p, TODAY, TEST))
+def test_week_missing_resource_retries_once(pc):  # Spec 09 TC-005
+    def patch(out, n):
+        if n == 1:
+            out["days"][0]["blocks"][0]["resource"] = ""
+        return out
+    fake = PlanFake(week_patch=patch)
+    use(pc, fake)
+    pc.post("/plan/generate")
+    assert plan_store.get_active(conn_of(pc)) is not None and fake.week_calls > 1
 
 
-def test_needs_two_practice_tests(pc):  # TC-004
-    p = make_plan(TODAY, TEST)
-    n = 0
-    for w in p["weeks"]:
-        for d in w["days"]:
-            if d["kind"] == "practice_test":
-                n += 1
-                if n == 2:
-                    d.update(kind="study", minutes=60 if date.fromisoformat(d["date"]).weekday() < 5 else 45)
-    assert any("two practice tests" in v for v in ai.validate_plan(p, TODAY, TEST))
+def test_ai_generated_material_rejected(pc):  # Spec 09 TC-006
+    def patch(out, n):
+        out["days"][0]["blocks"][0]["resource"] = "AI-generated practice questions"
+        return out
+    use(pc, PlanFake(week_patch=patch))
+    pc.post("/plan/generate")
+    assert plan_store.get_active(conn_of(pc)) is None and "not allowed" in pc.get("/schedule").text
 
 
-def test_regenerate_keeps_history(pc):  # TC-005
-    use(pc, FakeAI(make_plan(TODAY, TEST)))
+def test_regenerate_keeps_history(pc):  # Spec 05 TC-005
+    use(pc, PlanFake())
     pc.post("/plan/generate"); pc.post("/plan/generate")
     rows = conn_of(pc).execute("SELECT active FROM plan ORDER BY id").fetchall()
     assert [r[0] for r in rows] == [0, 1]
 
 
-def test_no_key(pc, monkeypatch):  # TC-006
+def test_no_key(pc, monkeypatch):  # Spec 05 TC-006
     monkeypatch.delenv("ANTHROPIC_API_KEY", raising=False)
     pc.app.state.ai_client = ai.default_client
     r = pc.post("/plan/generate")
@@ -73,8 +91,8 @@ def test_no_key(pc, monkeypatch):  # TC-006
     assert conn_of(pc).execute("SELECT COUNT(*) FROM plan").fetchone()[0] == 0
 
 
-def test_client_error_keeps_previous(pc):  # TC-007
-    use(pc, FakeAI(make_plan(TODAY, TEST)))
+def test_client_error_keeps_previous(pc):  # Spec 05 TC-007
+    use(pc, PlanFake())
     pc.post("/plan/generate")
     use(pc, FakeAI(ai.AIError("boom")))
     assert pc.post("/plan/generate").status_code == 303
@@ -82,25 +100,37 @@ def test_client_error_keeps_previous(pc):  # TC-007
     assert plan_store.get_active(conn_of(pc)) is not None
 
 
-def test_prompt_contents(pc):  # TC-008
-    fake = FakeAI(make_plan(TODAY, TEST))
+def test_prompts_carry_rules_and_profile(pc):  # Spec 05 TC-008
+    fake = PlanFake()
     use(pc, fake)
     pc.post("/plan/generate")
-    system, user = fake.calls[0]
-    assert "Include every calendar date" in system and "Never invent or generate practice questions" in system
-    assert "realistic, not optimistic" in system and TEST.isoformat() in user and "Sample Learner" in user
+    name, system, user = fake.calls[0]
+    assert "Never invent or generate practice questions" in system and "realistic, not optimistic" in system.replace("Be realistic, not optimistic", "realistic, not optimistic")
+    assert TEST.isoformat() in user and "Sample Learner" in user
+    week = next(c for c in fake.calls if c[0] == "submit_week")
+    assert "Sample Learner" in week[2] and "PLAN OUTLINE" in week[2] and "never invent or generate practice questions" in week[1]
+
+
+def test_validate_plan_rules():  # Spec 05 TC-002..004
+    p = make_plan(TODAY, TEST)
+    p["weeks"][0]["days"].pop(1)
+    assert any("exactly once" in v for v in ai.validate_plan(p, TODAY, TEST))
+    p = make_plan(TODAY, TEST)
+    wd = next(d for w in p["weeks"] for d in w["days"] if d["kind"] == "study" and date.fromisoformat(d["date"]).weekday() < 5)
+    wd["minutes"] = 90
+    assert any("exactly 60" in v for v in ai.validate_plan(p, TODAY, TEST))
 
 
 def test_progress_reported_while_running(pc):  # Spec 08 TC-001
     pc.app.state.plan_job.update(status="running", chars=3000, started=__import__("time").time() - 5)
     html = pc.get("/schedule").text
-    assert "Writing your plan" in html and "3000 characters" in html and 'http-equiv="refresh"' in html
+    assert "Writing your plan" in html and "Step" in html and 'http-equiv="refresh"' in html
     j = pc.get("/plan/job").json()
     assert j["status"] == "running" and j["chars"] == 3000
 
 
 def test_second_click_does_not_start_second_job(pc):  # Spec 08 TC-002
-    fake = FakeAI(make_plan(TODAY, TEST))
+    fake = PlanFake()
     use(pc, fake)
     pc.app.state.plan_job.update(status="running")
     pc.post("/plan/generate")
@@ -108,7 +138,7 @@ def test_second_click_does_not_start_second_job(pc):  # Spec 08 TC-002
 
 
 def test_job_done_status_and_unexpected_error(pc):  # Spec 08 TC-003
-    use(pc, FakeAI(make_plan(TODAY, TEST)))
+    use(pc, PlanFake())
     pc.post("/plan/generate")
     assert pc.get("/plan/job").json()["status"] == "done"
     use(pc, FakeAI(RuntimeError("kaput")))
@@ -120,7 +150,7 @@ def test_job_done_status_and_unexpected_error(pc):  # Spec 08 TC-003
 def test_threaded_job_completes(pc):  # Spec 08 TC-004
     import time
     pc.app.state.run_inline = False
-    use(pc, FakeAI(make_plan(TODAY, TEST)))
+    use(pc, PlanFake())
     assert pc.post("/plan/generate").status_code == 303
     for _ in range(50):
         if pc.get("/plan/job").json()["status"] == "done":
@@ -131,9 +161,9 @@ def test_threaded_job_completes(pc):  # Spec 08 TC-004
 
 def test_tool_schema_and_forced_call():  # Spec 05 §4.1 via structured output
     from app import ai
-    assert ai.PLAN_TOOL["name"] == "submit_plan" and "weeks" in ai.PLAN_TOOL["input_schema"]["required"]
-    kinds = ai.PLAN_TOOL["input_schema"]["properties"]["weeks"]["items"]["properties"]["days"]["items"]["properties"]["kind"]["enum"]
-    assert set(kinds) == ai.KINDS
+    from app import planner
+    assert planner.OUTLINE_TOOL["name"] == "submit_outline" and "weeks" in planner.OUTLINE_TOOL["input_schema"]["required"]
+    assert planner.WEEK_TOOL["name"] == "submit_week" and ai.DAY_SCHEMA["properties"]["kind"]["enum"] == sorted(ai.KINDS)
 
 
 def test_truncated_reply_surfaces_clear_error(pc):
@@ -159,8 +189,8 @@ def test_claude_client_reads_tool_input_and_reports_progress():
     seen = []
     kw = {}
     c._c = NS(messages=NS(stream=lambda **k: (kw.update(k), Stream())[1]))
-    assert c.complete_json("s", "u", ai.PLAN_TOOL, on_progress=seen.append) == {"a": 1}
-    assert seen == [5, 7] and kw["tool_choice"] == {"type": "tool", "name": "submit_plan"}
+    assert c.complete_json("s", "u", __import__('app.planner', fromlist=['x']).OUTLINE_TOOL, on_progress=seen.append) == {"a": 1}
+    assert seen == [5, 7] and kw["tool_choice"] == {"type": "tool", "name": "submit_outline"}
 
 
 def test_claude_client_max_tokens_is_an_error():
@@ -176,4 +206,4 @@ def test_claude_client_max_tokens_is_an_error():
     c = ai.ClaudeClient.__new__(ai.ClaudeClient)
     c._c = NS(messages=NS(stream=lambda **k: Stream()))
     with pytest.raises(ai.AIError, match="cut off"):
-        c.complete_json("s", "u", ai.PLAN_TOOL)
+        c.complete_json("s", "u", __import__('app.planner', fromlist=['x']).OUTLINE_TOOL)

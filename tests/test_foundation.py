@@ -94,3 +94,9 @@ def test_empty_state_redirect_and_dark_layout(client):  # TC-010
 def test_health(seeded, client):  # TC-011
     j = seeded.get("/health").json()
     assert j["schema_version"] == db.MIGRATIONS[-1][0] and j["profile"] is True
+
+
+def test_example_profile_imports(client):  # shipped example must stay parseable
+    from pathlib import Path
+    text = (Path(__file__).parent.parent / "examples" / "profile.example.md").read_bytes()
+    assert client.post("/profile", files={"file": ("p.md", text)}).status_code == 303

@@ -15,7 +15,7 @@ Data lives in `gre-study-tool/data/gre.db` (gitignored; override with `GRE_DATA_
 ## First-day flow
 
 1. Open the app and upload your profile on `/profile` (format below).
-2. Open `/schedule` and press **Generate my plan**; it runs in the background with a progress bar and takes a few minutes.
+2. Open `/schedule` and press **Generate my plan**; it runs in the background with a step counter and usually takes under a minute.
 3. Each day: mark the session done on the dashboard or schedule, log timed sets and errors on `/log`.
 4. Each Sunday: open `/coach`, press **Run weekly review**, read the verdict, and accept the proposed next week.
 
@@ -28,7 +28,7 @@ Data lives in `gre-study-tool/data/gre.db` (gitignored; override with `GRE_DATA_
 | Baseline | A heading containing `Baseline` and a month and year, then `Verbal 156, Quant 160, Analytical Writing 4.0` |
 | Optional section counts | `Quant section 1: 9/12 correct` (add `2 questions left unanswered` for blanks) |
 
-Everything else in the file (schedule, constraints, goals) is passed to the plan generator as context.
+Everything else in the file (schedule, constraints, goals) is passed to the plan generator as context, so keep it short: fewer tokens means a faster plan. Start from [`examples/profile.example.md`](./examples/profile.example.md).
 
 ## Coaching loop
 
@@ -43,8 +43,9 @@ gre-study-tool/
 ├── OVERVIEW.md   # High-level project overview (specs hold the details)
 ├── AGENTS.md     # Agent rules and commands (CLAUDE.md imports it)
 ├── app/          # FastAPI app: profile, entry, metrics, trophies, ai, coach, templates
+├── examples/     # profile.example.md: a trimmed starter profile
 ├── tests/        # pytest suite (offline; AI is faked)
-├── specs/        # SDD specs 01-07
+├── specs/        # SDD specs 01-09
 └── notes/
 ```
 
@@ -60,3 +61,4 @@ uv run pytest      # offline test suite
 | :--- | :--- |
 | `2026-12-16` | Implemented Specs 01-07: foundation and profile import, data entry, dashboard, trophies and XP, AI plan generation, schedule view, weekly AI coaching. |
 | `2026-12-16` | Spec 08: plan generation runs as a background job with live progress and on-page errors. |
+| `2026-12-16` | Spec 09: faster generation (code builds the calendar, parallel per-week calls) and a trimmed example profile. |
