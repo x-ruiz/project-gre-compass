@@ -5,9 +5,9 @@ import time
 from datetime import date, timedelta
 
 from fastapi import FastAPI, HTTPException, Request
-from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse
+from fastapi.responses import HTMLResponse, JSONResponse, PlainTextResponse, RedirectResponse
 
-from . import ai, charts, coach, entry, metrics, plan_store, planner, profile as prof, trophies
+from . import ai, charts, coach, entry, guide, metrics, plan_store, planner, profile as prof, trophies
 
 
 def today_day(conn):
@@ -204,6 +204,37 @@ def register(app: FastAPI) -> None:
         except (ai.AIError, ai.PlanInvalid) as e:
             return render(request, "coach.html", status=502, **coach_ctx(f"Coaching failed, plan unchanged: {e}"))
         return RedirectResponse("/coach", status_code=303)
+
+    @app.post("/coach/guide", response_class=HTMLResponse)
+    async def coach_guide(request: Request):
+        form = await request.form()
+        files = [await f.read(guide.smart.MAX_PDF_BYTES + 1) for f in form.getlist("files") if getattr(f, "filename", "")]
+        try:
+            guide.analyze(conn, app.state.ai_client(), str(form.get("lessons") or ""), files)
+        except ai.MissingKey as e:
+            return render(request, "coach.html", status=503, **coach_ctx(str(e)))
+        except guide.GuideError as e:
+            return render(request, "coach.html", status=e.status, **coach_ctx(e.message))
+        except ai.PlanInvalid as e:
+            return render(request, "coach.html", status=502, **coach_ctx("The analysis stayed too shallow, nothing was saved: " + "; ".join(e.violations[:4])))
+        except ai.AIError as e:
+            return render(request, "coach.html", status=502, **coach_ctx(f"The AI request failed, nothing was saved: {e}"))
+        return RedirectResponse("/guide", status_code=303)
+
+    @app.get("/guide", response_class=HTMLResponse)
+    def guide_page(request: Request):
+        ents = guide.stored(conn)
+        return render(request, "guide.html", sheet=guide.latest_sheet(conn), entries=list(reversed(ents)))
+
+    @app.get("/guide.md", response_class=PlainTextResponse)
+    def guide_md():
+        return PlainTextResponse(guide.to_markdown(conn), headers={"Content-Disposition": 'attachment; filename="gre-test-day-sheet.md"'},
+                                 media_type="text/markdown")
+
+    @app.post("/guide/entry/{eid}/delete")
+    def guide_delete(eid: int):
+        guide.delete_entry(conn, eid)
+        return RedirectResponse("/guide", status_code=303)
 
     @app.post("/coach/{rid}/accept")
     def coach_accept(rid: int):

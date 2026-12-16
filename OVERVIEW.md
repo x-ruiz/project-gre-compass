@@ -62,6 +62,7 @@ The generator is instructed to schedule official or established prep material (E
 | 15 | Smart import: screenshots and notes become structured sets with evidence kept | Implemented |
 | 16 | PDF import and AI usage: one PDF of graded work, per-call usage and cost estimate | Implemented |
 | 17 | Topic classification: classify every question, never a catch-all topic, earlier analysis as context | Implemented |
+| 18 | Study guide: skill-driven root-cause analysis of missed questions from PDFs plus your lessons, ongoing test-day sheet | Implemented |
 
 ## Metrics the App Tracks
 

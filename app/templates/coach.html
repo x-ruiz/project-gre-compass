@@ -5,6 +5,12 @@
 {% if stale is none or stale >= 5 %}<div class="err">📝 Send me your latest numbers: {% if stale is none %}no scores logged yet{% else %}last score was {{ stale }} days ago{% endif %}. <a href="/log">Log a set</a> first for sharper coaching.</div>{% endif %}
 <div class="card" style="margin-bottom:16px"><form method="post" action="/coach/weekly"><button {{ '' if has_plan else 'disabled' }}>Run weekly review</button>
 {% if not has_plan %}<span class="muted"> Generate a plan first.</span>{% endif %}</form></div>
+<div class="card" style="margin-bottom:16px"><h2>📘 Study guide</h2>
+<p class="muted">Upload a PDF or screenshots of the questions you practiced and write the lessons you learned. The coach finds the <b>deep reason</b> behind each miss, spots repeating patterns, and keeps a one-page test-day sheet up to date. <a href="/guide">Open the guide</a></p>
+<form method="post" action="/coach/guide" enctype="multipart/form-data" onsubmit="var b=this.querySelector('button');b.disabled=true;b.textContent='Analyzing… up to a minute';">
+<input type="file" name="files" accept="image/png,image/jpeg,image/webp,image/gif,application/pdf" multiple>
+<label>My lessons (one per line, optional)</label><textarea name="lessons" placeholder="e.g. On quant comparison, plug in 0, 1, -1 and a fraction before doing algebra"></textarea>
+<p><button>Analyze and update guide</button></p></form></div>
 {% if rep %}<div class="grid g2"><div class="card"><h2>Verdict</h2><div class="big" style="font-size:24px">{{ {'on_track_163':'On track for 163+','on_track_160_162':'On track for 160–162','consider_retake':'Consider the retake path'}[rep.verdict] }}</div>
 <p class="muted">{{ rep.ask }}</p></div>
 <div class="card"><h2>Improved</h2><ul>{% for x in rep.improved %}<li class="good">{{ x }}</li>{% endfor %}</ul><h2>Regressed</h2><ul>{% for x in rep.regressed %}<li class="bad">{{ x }}</li>{% endfor %}</ul></div>

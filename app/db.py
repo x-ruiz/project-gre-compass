@@ -66,6 +66,13 @@ INSERT INTO topic_result (result_id, topic, correct, total)
   WHERE r.focus_topic IS NOT NULL AND r.source='entry' GROUP BY r.id;
 """),
     (8, "CREATE TABLE ai_usage (id INTEGER PRIMARY KEY AUTOINCREMENT, created_at TEXT NOT NULL, purpose TEXT NOT NULL, model TEXT NOT NULL, input_tokens INTEGER NOT NULL, output_tokens INTEGER NOT NULL);"),
+    (9, """
+CREATE TABLE guide_entry (
+  id INTEGER PRIMARY KEY AUTOINCREMENT, created_at TEXT NOT NULL, kind TEXT NOT NULL CHECK (kind IN ('mistake','lesson')),
+  question_ref TEXT, topic TEXT, what_happened TEXT, deep_cause TEXT, pattern TEXT, trigger TEXT, rule TEXT, lesson TEXT
+);
+CREATE TABLE guide_sheet (id INTEGER PRIMARY KEY AUTOINCREMENT, created_at TEXT NOT NULL, body TEXT NOT NULL);
+"""),
 ]
 
 
@@ -112,7 +119,7 @@ def open_db(data_dir: Path) -> sqlite3.Connection:
     return conn
 
 
-LOG_TABLES = ["topic_result", "error_entry", "section_result", "artifact", "result", "study_session", "trophy_unlock", "coach_report"]
+LOG_TABLES = ["guide_sheet", "guide_entry", "topic_result", "error_entry", "section_result", "artifact", "result", "study_session", "trophy_unlock", "coach_report"]
 
 
 def backup(conn: sqlite3.Connection, data_dir: Path) -> Path:

@@ -1,0 +1,20 @@
+{% extends "base.html" %}{% block title %}Study guide · GRE Tool{% endblock %}
+{% block content %}
+<style>@media print{nav,.noprint,.entries{display:none!important}body{background:#fff;color:#000}.card{border:1px solid #999;background:#fff}}</style>
+<h1>Test-day sheet</h1><p class="sub noprint">Built from your misses and lessons. <a href="/coach">Add more</a> · <a href="/guide.md">Download markdown</a> · <a href="#" onclick="window.print();return false">Print</a></p>
+{% if not sheet %}<div class="card"><p class="muted">Nothing yet. Add questions and lessons on the <a href="/coach">coach tab</a>.</p></div>{% else %}
+<div class="grid g2"><div class="card"><h2>Top rules</h2><ol>{% for r in sheet.top_rules %}<li>{{ r }}</li>{% endfor %}</ol></div>
+<div class="card"><h2>Before every question</h2><ul>{% for r in sheet.before_each_question %}<li>☐ {{ r }}</li>{% endfor %}</ul>
+{% if sheet.pacing %}<h2>Pacing</h2><ul>{% for r in sheet.pacing %}<li>{{ r }}</li>{% endfor %}</ul>{% endif %}</div></div>
+<div class="card" style="margin-top:16px"><h2>By pattern</h2><table>{% for p in sheet.by_pattern %}<tr><td><b>{{ p.pattern }}</b> <span class="muted">×{{ p.count }}</span></td><td>When {{ p.trigger }}, {{ p.rule }}</td><td class="muted">{{ p.example }}</td></tr>{% endfor %}</table></div>
+{% if sheet.formulas %}<div class="card" style="margin-top:16px"><h2>Formulas</h2><ul>{% for r in sheet.formulas %}<li>{{ r }}</li>{% endfor %}</ul></div>{% endif %}
+{% endif %}
+<div class="card entries" style="margin-top:16px"><h2>Entries</h2>
+{% if not entries %}<p class="muted">No entries yet.</p>{% endif %}
+{% for e in entries %}<div class="bcard" style="margin-top:8px"><div class="top"><div style="flex:1">
+{% if e.kind == 'lesson' %}<h3>💡 {{ e.lesson }}</h3><span class="muted" style="font-size:12px">my lesson · {{ e.created_at[:10] }}</span>
+{% else %}<h3>{{ e.pattern }} <span class="muted" style="font-size:12px">· {{ e.question_ref }}{% if e.topic %} · {{ e.topic }}{% endif %}</span></h3>
+<p class="muted" style="margin:4px 0">{{ e.what_happened }}</p><p style="margin:4px 0"><b>Deep cause:</b> {{ e.deep_cause }}</p><p style="margin:4px 0"><b>Rule:</b> {{ e.rule }}</p>{% endif %}</div>
+<form method="post" action="/guide/entry/{{ e.id }}/delete" onsubmit="return confirm('Delete this entry?')"><button class="ghost" title="Delete">🗑</button></form></div></div>{% endfor %}
+<form method="post" action="/coach/guide" style="margin-top:12px"><button class="ghost">Rebuild sheet from entries</button></form></div>
+{% endblock %}
