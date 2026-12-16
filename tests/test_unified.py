@@ -123,3 +123,44 @@ def test_guide_out_of_coach(seeded):  # Spec 23
     seeded.app.state.ai_client = boom
     r = seeded.post("/coach/guide", data={"lessons": "x"})
     assert r.status_code == 503 and "Test-day sheet" in r.text
+
+
+FIX = {**MISS, "cause": "misread", "what_happened": "mis-copied the constraint", "deep_cause": "skipped re-reading the stem before committing to a method",
+       "pattern": "stem-recheck", "rule": "Re-read the stem after setting up"}
+
+
+def saved(seeded):
+    go(seeded, FakeAI(OUT))
+    seeded.post("/log/smart/save", data=form_from())
+    return conn_of(seeded), conn_of(seeded).execute("SELECT id FROM guide_entry WHERE kind='mistake' ORDER BY id").fetchone()[0]
+
+
+def test_reassess_updates_entry_and_error(seeded):  # Spec 24 TC-001, TC-003, TC-004
+    c, eid = saved(seeded)
+    seeded.app.state.ai_client = lambda: FakeAI(FIX)
+    r = seeded.post(f"/guide/entry/{eid}/reassess", data={"note": "I did plug in; I mis-copied the constraint"})
+    assert r.status_code == 303
+    e = c.execute("SELECT * FROM guide_entry WHERE id=?", (eid,)).fetchone()
+    assert e["pattern"] == "stem-recheck" and "mis-copied" in e["user_note"]
+    assert c.execute("SELECT cause FROM error_entry WHERE guide_entry_id=?", (eid,)).fetchone()[0] == "misread"
+    fake = FakeAI(OUT)
+    go(seeded, fake)
+    assert "mis-copied the constraint" in fake.calls[0][1]
+
+
+def test_reassess_learner_cause_wins(seeded):  # TC-002
+    c, eid = saved(seeded)
+    seeded.app.state.ai_client = lambda: FakeAI(FIX)
+    seeded.post(f"/guide/entry/{eid}/reassess", data={"note": "I did not know the formula", "cause": "concept_gap"})
+    assert c.execute("SELECT cause FROM error_entry WHERE guide_entry_id=?", (eid,)).fetchone()[0] == "concept_gap"
+
+
+def test_reassess_failures_change_nothing(seeded):  # TC-005, TC-006
+    c, eid = saved(seeded)
+    fake = FakeAI({**FIX, "deep_cause": "careless"})
+    seeded.app.state.ai_client = lambda: fake
+    r = seeded.post(f"/guide/entry/{eid}/reassess", data={"note": "x"})
+    assert r.status_code == 502 and c.execute("SELECT pattern FROM guide_entry WHERE id=?", (eid,)).fetchone()[0] == "simplify-late"
+    empty = FakeAI(FIX)
+    seeded.app.state.ai_client = lambda: empty
+    assert seeded.post(f"/guide/entry/{eid}/reassess", data={"note": "  "}).status_code == 422 and not empty.calls

@@ -1,7 +1,7 @@
 {% extends "base.html" %}{% block title %}Study guide · GRE Tool{% endblock %}
 {% block content %}
 <style>@media print{nav,.noprint,.entries{display:none!important}body{background:#fff;color:#000}.card{border:1px solid #999;background:#fff}}</style>
-<h1>Test-day sheet</h1>{% if error %}<div class="err">{{ error }}</div>{% endif %}<p class="sub noprint">Built from your misses and lessons. <a href="/log">Upload a set</a> · <a href="/guide.md">Download markdown</a> · <a href="#" onclick="window.print();return false">Print</a></p>
+<h1>Test-day sheet</h1>{% if error %}<div class="err">{{ error }}</div>{% endif %}{% if fixed %}<div class="ok">Re-assessed with your correction. Press “Update guide” at the bottom to refresh the sheet.</div>{% endif %}<p class="sub noprint">Built from your misses and lessons. <a href="/log">Upload a set</a> · <a href="/guide.md">Download markdown</a> · <a href="#" onclick="window.print();return false">Print</a></p>
 {% if not sheet %}<div class="card"><p class="muted">Nothing yet. Add questions and lessons on the <a href="/log">Log page</a>.</p></div>{% else %}
 <div class="grid g2"><div class="card"><h2>Top rules</h2><ol>{% for r in sheet.top_rules %}<li>{{ r }}</li>{% endfor %}</ol></div>
 <div class="card"><h2>Before every question</h2><ul>{% for r in sheet.before_each_question %}<li>☐ {{ r }}</li>{% endfor %}</ul>
@@ -20,7 +20,13 @@
 {% for e in entries %}<div class="bcard" style="margin-top:8px"><div class="top"><div style="flex:1">
 {% if e.kind == 'lesson' %}<h3>💡 {{ e.lesson }}</h3><span class="muted" style="font-size:12px">my lesson · {{ e.created_at[:10] }}</span>
 {% else %}<h3>{{ e.pattern }} <span class="muted" style="font-size:12px">· {{ e.question_ref }}{% if e.topic %} · {{ e.topic }}{% endif %}</span></h3>
-<p class="muted" style="margin:4px 0">{{ e.what_happened }}</p><p style="margin:4px 0"><b>Deep cause:</b> {{ e.deep_cause }}</p><p style="margin:4px 0"><b>Rule:</b> {{ e.rule }}</p>{% endif %}</div>
+<p class="muted" style="margin:4px 0">{{ e.what_happened }}</p><p style="margin:4px 0"><b>Deep cause:</b> {{ e.deep_cause }}</p><p style="margin:4px 0"><b>Rule:</b> {{ e.rule }}</p>
+{% if e.user_note %}<p class="muted" style="margin:4px 0">✎ Your correction: {{ e.user_note }}</p>{% endif %}
+<details class="notes"><summary>Not right? Correct it</summary>
+<form method="post" action="/guide/entry/{{ e.id }}/reassess" onsubmit="var b=this.querySelector('button');b.disabled=true;b.textContent='Re-assessing…';">
+<label>What actually happened</label><textarea name="note" required placeholder="e.g. I did plug in numbers; I just mis-copied the constraint from the stem"></textarea>
+<label>Cause (optional, otherwise the AI decides)</label><select name="cause"><option value="">Let the AI decide</option>{% for k, v in causes.items() %}<option value="{{ k }}">{{ v[0] }}</option>{% endfor %}</select>
+<p><button>Re-assess</button></p></form></details>{% endif %}</div>
 <form method="post" action="/guide/entry/{{ e.id }}/delete" onsubmit="return confirm('Delete this entry?')"><button class="ghost" title="Delete">🗑</button></form></div></div>{% endfor %}
 <form method="post" action="/coach/guide" style="margin-top:12px"><label>Add lessons by hand (one per line), or leave blank to rebuild the sheet</label><textarea name="lessons"></textarea><p><button class="ghost">Update guide</button></p></form></div>
 {% endblock %}

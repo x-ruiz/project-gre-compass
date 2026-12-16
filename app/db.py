@@ -79,6 +79,10 @@ ALTER TABLE error_entry ADD COLUMN cause TEXT;
 ALTER TABLE guide_entry ADD COLUMN result_id INTEGER;
 ALTER TABLE guide_tip ADD COLUMN result_id INTEGER;
 """),
+    (12, """
+ALTER TABLE guide_entry ADD COLUMN user_note TEXT;
+ALTER TABLE error_entry ADD COLUMN guide_entry_id INTEGER;
+"""),
 ]
 
 

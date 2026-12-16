@@ -7,11 +7,7 @@ from pathlib import Path
 from . import ai, entry, guide, smart
 
 CAUSE_ENUM = list(entry.CAUSES)
-S = {"type": "string"}
-MISS = {"type": "object", "properties": {
-    "question_ref": S, "topic": {"type": "string", "enum": list(entry.TOPICS)}, "cause": {"type": "string", "enum": CAUSE_ENUM},
-    "what_happened": S, "deep_cause": S, "pattern": S, "trigger": S, "rule": S},
-    "required": ["question_ref", "topic", "cause", "what_happened", "deep_cause", "pattern", "trigger", "rule"]}
+MISS = guide.MISS
 
 
 def _tool() -> dict:
@@ -88,8 +84,10 @@ def save_guide(conn: sqlite3.Connection, rid: int, misses: list[dict]) -> None:
     now = datetime.now().isoformat(timespec="seconds")
     with conn:
         for m in misses:
-            conn.execute("INSERT INTO guide_entry (created_at,kind,question_ref,topic,what_happened,deep_cause,pattern,trigger,rule,result_id) VALUES (?,?,?,?,?,?,?,?,?,?)",
-                         (now, "mistake", m["question_ref"], m["topic"], m["what_happened"], m["deep_cause"], m["pattern"], m["trigger"], m["rule"], rid))
+            gid = conn.execute("INSERT INTO guide_entry (created_at,kind,question_ref,topic,what_happened,deep_cause,pattern,trigger,rule,result_id) VALUES (?,?,?,?,?,?,?,?,?,?)",
+                               (now, "mistake", m["question_ref"], m["topic"], m["what_happened"], m["deep_cause"], m["pattern"], m["trigger"], m["rule"], rid)).lastrowid
+            conn.execute("UPDATE error_entry SET guide_entry_id=? WHERE id=(SELECT id FROM error_entry WHERE result_id=? AND topic=? AND cause=? AND guide_entry_id IS NULL LIMIT 1)",
+                         (gid, rid, m["topic"], m["cause"]))
 
 
 def save_extras(conn: sqlite3.Connection, rid: int, out: dict) -> None:

@@ -205,7 +205,7 @@ def register(app: FastAPI) -> None:
         return RedirectResponse("/coach", status_code=303)
 
     def guide_view(request: Request, status: int, error: str | None):
-        return render(request, "guide.html", status=status, error=error, sheet=guide.latest_sheet(conn), entries=list(reversed(guide.stored(conn))), tips=guide.tips(conn))
+        return render(request, "guide.html", status=status, error=error, sheet=guide.latest_sheet(conn), entries=list(reversed(guide.stored(conn))), tips=guide.tips(conn), fixed=False, causes=entry.CAUSES)
 
     @app.post("/coach/guide", response_class=HTMLResponse)
     async def coach_guide(request: Request):
@@ -224,14 +224,29 @@ def register(app: FastAPI) -> None:
         return RedirectResponse("/guide", status_code=303)
 
     @app.get("/guide", response_class=HTMLResponse)
-    def guide_page(request: Request):
+    def guide_page(request: Request, fixed: int = 0):
         ents = guide.stored(conn)
-        return render(request, "guide.html", sheet=guide.latest_sheet(conn), entries=list(reversed(ents)), tips=guide.tips(conn), error=None)
+        return render(request, "guide.html", sheet=guide.latest_sheet(conn), entries=list(reversed(ents)), tips=guide.tips(conn), error=None, fixed=bool(fixed), causes=entry.CAUSES)
 
     @app.get("/guide.md", response_class=PlainTextResponse)
     def guide_md():
         return PlainTextResponse(guide.to_markdown(conn), headers={"Content-Disposition": 'attachment; filename="gre-test-day-sheet.md"'},
                                  media_type="text/markdown")
+
+    @app.post("/guide/entry/{eid}/reassess", response_class=HTMLResponse)
+    async def guide_reassess(request: Request, eid: int):
+        form = await request.form()
+        try:
+            guide.reassess(conn, app.state.ai_client(), eid, str(form.get("note") or ""), str(form.get("cause") or ""))
+        except LookupError:
+            raise HTTPException(404, "entry not found") from None
+        except ai.MissingKey as e:
+            return guide_view(request, 503, str(e))
+        except guide.GuideError as e:
+            return guide_view(request, e.status, e.message)
+        except (ai.AIError, ai.PlanInvalid) as e:
+            return guide_view(request, 502, f"Re-assessment failed, the entry is unchanged: {e}")
+        return RedirectResponse("/guide?fixed=1", status_code=303)
 
     @app.post("/guide/tip/{tid}/delete")
     def guide_tip_delete(tid: int):

@@ -68,6 +68,7 @@ The generator is instructed to schedule official or established prep material (E
 | 21 | Mistake causes and strengths: why I miss, what is going well | Implemented |
 | 22 | Dashboard redesign; scores only from entered scaled scores | Implemented |
 | 23 | Study guide leaves the Coach tab; lessons and rebuild live on the Guide page | Implemented |
+| 24 | Correct a wrong miss analysis and have the agent re-assess it; corrections are remembered | Implemented |
 
 ## Metrics the App Tracks
 

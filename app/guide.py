@@ -11,6 +11,11 @@ from . import ai, entry, smart
 SKILL_PATH = Path(__file__).parent / "skills" / "gre-study-guide" / "SKILL.md"
 SHALLOW = re.compile(r"^\W*(added|subtracted|multiplied|divided|calculated|computed)\s+(it\s+)?(wrong|incorrectly)\W*$|^\W*(careless( mistake| error)?|arithmetic (error|mistake)|misread|silly (mistake|error)|ran out of time|didn'?t know)\W*$", re.I)
 S = {"type": "string"}
+MISS = {"type": "object", "properties": {
+    "question_ref": S, "topic": {"type": "string", "enum": list(entry.TOPICS)}, "cause": {"type": "string", "enum": list(entry.CAUSES)},
+    "what_happened": S, "deep_cause": S, "pattern": S, "trigger": S, "rule": S},
+    "required": ["question_ref", "topic", "cause", "what_happened", "deep_cause", "pattern", "trigger", "rule"]}
+REASSESS_TOOL = {"name": "submit_reassess", "description": "Submit the corrected analysis of one miss.", "input_schema": MISS}
 GUIDE_TOOL = {"name": "submit_guide", "description": "Submit root-cause entries and the rebuilt reference sheet.",
               "input_schema": {"type": "object", "properties": {
                   "entries": {"type": "array", "items": {"type": "object", "properties": {
@@ -87,7 +92,8 @@ def user_text(conn: sqlite3.Connection, lessons: str) -> str:
     prior = [{"pattern": p, "count": n} for p, n in pattern_counts(ents).items()]
     keep = [{k: e[k] for k in ("kind", "question_ref", "topic", "deep_cause", "pattern", "rule", "lesson")} for e in ents[-60:]]
     tips = [dict(r) for r in conn.execute("SELECT question_ref, topic, what_you_did, faster_way, seconds_saved FROM guide_tip ORDER BY id DESC LIMIT 40")]
-    return ("STORED TIPS: " + json.dumps(tips) + "\nEXISTING PATTERNS: " + json.dumps(prior) + "\nSTORED ENTRIES (for rebuilding the sheet): " + json.dumps(keep)
+    notes = [{"question_ref": e["question_ref"], "correction": e["user_note"]} for e in ents if e.get("user_note")][-20:]
+    return ("LEARNER CORRECTIONS (authoritative; never repeat these assumptions): " + json.dumps(notes) + "\nSTORED TIPS: " + json.dumps(tips) + "\nEXISTING PATTERNS: " + json.dumps(prior) + "\nSTORED ENTRIES (for rebuilding the sheet): " + json.dumps(keep)
             + "\nALLOWED TOPICS: " + ", ".join(entry.TOPICS) + "\nLEARNER LESSONS (authoritative, verbatim):\n" + (lessons.strip() or "(none)")
             + f"\n\nToday is {date.today().isoformat()}.")
 
@@ -133,6 +139,46 @@ def analyze(conn: sqlite3.Connection, client, lessons: str, files: list[bytes]) 
                 conn.execute("INSERT INTO guide_entry (created_at,kind,lesson) VALUES (?,?,?)", (now, "lesson", line))
         cur = conn.execute("INSERT INTO guide_sheet (created_at, body) VALUES (?,?)", (now, json.dumps(out["sheet"])))
     return cur.lastrowid
+
+
+def reassess(conn: sqlite3.Connection, client, entry_id: int, note: str, cause: str = "") -> None:
+    """Re-run the analysis of one miss with the learner's correction as ground truth (Spec 24)."""
+    row = conn.execute("SELECT * FROM guide_entry WHERE id=? AND kind='mistake'", (entry_id,)).fetchone()
+    if row is None:
+        raise LookupError("entry not found")
+    note = note.strip()[:1000]
+    if not note:
+        raise GuideError("write what actually happened")
+    if cause and cause not in entry.CAUSES:
+        raise GuideError("unknown cause")
+    old = dict(row)
+    patterns = sorted(pattern_counts(stored(conn)))
+    user = ("ORIGINAL ANALYSIS: " + json.dumps({k: old[k] for k in ("question_ref", "topic", "what_happened", "deep_cause", "pattern", "trigger", "rule")})
+            + "\nLEARNER CORRECTION (authoritative): " + note + (f"\nLEARNER SAYS THE CAUSE IS: {cause}" if cause else "")
+            + "\nEXISTING PATTERNS: " + json.dumps(patterns) + "\nALLOWED TOPICS: " + ", ".join(entry.TOPICS))
+    system = (skill_text() + "\n\nRe-assess ONE miss. The learner's correction is ground truth: drop any assumption it contradicts, keep the same question_ref, "
+              "and find the real deep cause per the method. Reuse an existing pattern name when it fits. Return the single miss as JSON.")
+    problems: list[str] = []
+    for _ in range(2):
+        prompt = user if not problems else user + "\n\nFix these problems and return the full JSON again:\n- " + "\n- ".join(problems)
+        try:
+            out = client.complete_json(system, prompt, REASSESS_TOOL, 4000, effort="medium")
+            problems = validate({"entries": [out], "sheet": {}}) if isinstance(out, dict) else ["reply must be one miss"]
+        except ValueError as e:
+            out, problems = {}, [f"not valid JSON: {e}"]
+        if not problems:
+            break
+    else:
+        raise ai.PlanInvalid(problems)
+    new_cause = cause or out["cause"]
+    with conn:
+        conn.execute("UPDATE guide_entry SET topic=?, what_happened=?, deep_cause=?, pattern=?, trigger=?, rule=?, user_note=? WHERE id=?",
+                     (out["topic"], out["what_happened"], out["deep_cause"], out["pattern"].strip().lower(), out["trigger"], out["rule"], note, entry_id))
+        hit = conn.execute("UPDATE error_entry SET topic=?, cause=?, error_type=? WHERE guide_entry_id=?",
+                           (out["topic"], new_cause, entry.CAUSES[new_cause][1], entry_id)).rowcount
+        if not hit and row["result_id"]:  # saved before misses were linked: best-effort match
+            conn.execute("UPDATE error_entry SET topic=?, cause=?, error_type=?, guide_entry_id=? WHERE id=(SELECT id FROM error_entry WHERE result_id=? AND topic=? AND guide_entry_id IS NULL LIMIT 1)",
+                         (out["topic"], new_cause, entry.CAUSES[new_cause][1], entry_id, row["result_id"], row["topic"]))
 
 
 def latest_sheet(conn: sqlite3.Connection) -> dict | None:
