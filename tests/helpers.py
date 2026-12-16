@@ -32,8 +32,9 @@ class FakeAI:
         self.responses = list(responses)
         self.calls = []
 
-    def complete_json(self, system, user, tool, max_tokens=0, on_progress=None, effort=None):
+    def complete_json(self, system, user, tool, max_tokens=0, on_progress=None, effort=None, images=None):
         self.calls.append((system, user))
+        self.images = images
         if on_progress:
             on_progress(1234)
         r = self.responses.pop(0) if len(self.responses) > 1 else self.responses[0]
@@ -56,7 +57,7 @@ class PlanFake:
         self.outline_patch, self.week_patch, self.resource = outline_patch, week_patch, resource
         self.week_calls = 0
 
-    def complete_json(self, system, user, tool, max_tokens=0, on_progress=None, effort=None):
+    def complete_json(self, system, user, tool, max_tokens=0, on_progress=None, effort=None, images=None):
         import re
         self.calls.append((tool["name"], system, user))
         if on_progress:

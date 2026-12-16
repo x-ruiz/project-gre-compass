@@ -57,6 +57,9 @@ The generator is instructed to schedule official or established prep material (E
 | 10 | Interactive schedule: month calendar, today card, action cards with done-when checklist | Implemented |
 | 11 | Time-boxed plan: block minutes, derived question counts, code-added review and log blocks | Implemented |
 | 12 | Plan adjustments: record what you actually did, replan the rest from tomorrow or today | Implemented |
+| 13 | Database reset: backup first, then clear logs or everything | Implemented |
+| 14 | Work log: quick practice sets, per-topic results, recent-work feed | Implemented |
+| 15 | Smart import: screenshots and notes become structured sets with evidence kept | Implemented |
 
 ## Metrics the App Tracks
 

@@ -12,6 +12,9 @@ def add_result(c, d, typ="timed_set", q=None, sections=(), topic=None, source="e
     for sec, n, cor, tot, un, secs in sections:
         c.execute("INSERT INTO section_result (result_id,section,n,correct,total,unanswered,seconds) VALUES (?,?,?,?,?,?,?)",
                   (cur.lastrowid, sec, n, cor, tot, un, secs))
+    if topic and sections:
+        c.execute("INSERT INTO topic_result (result_id,topic,correct,total) VALUES (?,?,?,?)",
+                  (cur.lastrowid, topic, sum(x[2] for x in sections), sum(x[3] for x in sections)))
     c.commit()
 
 

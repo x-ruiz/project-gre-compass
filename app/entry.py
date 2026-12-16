@@ -2,6 +2,7 @@
 import re
 import sqlite3
 from datetime import date
+from pathlib import Path
 
 QUANT_TOPICS = ["arithmetic", "number properties", "algebra", "geometry", "word problems",
                 "data interpretation", "quantitative comparison"]
@@ -10,7 +11,7 @@ TOPICS = QUANT_TOPICS + VERBAL_TOPICS
 ALIASES = {"di": "data interpretation", "qc": "quantitative comparison", "rc": "reading comprehension",
            "tc": "text completion", "se": "sentence equivalence", "np": "number properties",
            "wp": "word problems", "vocab": "vocabulary"}
-TYPES = ["timed_set", "mini_check", "practice_test"]
+TYPES = ["practice_set", "timed_set", "mini_check", "practice_test"]
 ERROR_TYPES = {"content": "content_gap", "careless": "careless", "time": "time_out",
                "timeout": "time_out", "time-out": "time_out"}
 SECTION_ROWS = [("quant", 1), ("quant", 2), ("verbal", 1), ("verbal", 2)]
@@ -89,21 +90,98 @@ def validate_result(form: dict) -> dict:
         errors["sections"] = "enter at least one section (total questions required)"
     if errors:
         raise EntryError(errors)
-    return {"date": d.isoformat(), "type": typ, "focus_topic": topic, "sections": sections, **scaled}
+    label = (form.get("label") or "").strip()[:120] or None
+    topic_results = []
+    if topic and sections:
+        topic_results = [{"topic": topic, "correct": sum(x["correct"] for x in sections), "total": sum(x["total"] for x in sections)}]
+    return {"date": d.isoformat(), "type": typ, "focus_topic": topic, "label": label, "sections": sections,
+            "topic_results": topic_results, "errors": [], **scaled}
 
 
 def save_result(conn: sqlite3.Connection, clean: dict) -> int:
     with conn:
         cur = conn.execute(
-            "INSERT INTO result (date,type,source,focus_topic,scaled_quant,scaled_verbal,scaled_writing)"
-            " VALUES (?,?,?,?,?,?,?)",
-            (clean["date"], clean["type"], "entry", clean["focus_topic"], clean["scaled_quant"],
+            "INSERT INTO result (date,type,source,label,focus_topic,scaled_quant,scaled_verbal,scaled_writing)"
+            " VALUES (?,?,?,?,?,?,?,?)",
+            (clean["date"], clean["type"], "entry", clean.get("label"), clean["focus_topic"], clean["scaled_quant"],
              clean["scaled_verbal"], clean["scaled_writing"]))
+        rid = cur.lastrowid
         for s in clean["sections"]:
             conn.execute("INSERT INTO section_result (result_id,section,n,correct,total,unanswered,seconds)"
                          " VALUES (?,?,?,?,?,?,?)",
-                         (cur.lastrowid, s["section"], s["n"], s["correct"], s["total"], s["unanswered"], s["seconds"]))
-    return cur.lastrowid
+                         (rid, s["section"], s["n"], s["correct"], s["total"], s["unanswered"], s["seconds"]))
+        for t in clean.get("topic_results", []):
+            conn.execute("INSERT INTO topic_result (result_id,topic,correct,total) VALUES (?,?,?,?)",
+                         (rid, t["topic"], t["correct"], t["total"]))
+        for topic, etype in clean.get("errors", []):
+            conn.execute("INSERT INTO error_entry (result_id,date,topic,error_type) VALUES (?,?,?,?)",
+                         (rid, clean["date"], topic, etype))
+    return rid
+
+
+def validate_set(form: dict) -> dict:
+    """Quick practice set: one section, one topic, misses by cause (Spec 14 §4.1)."""
+    errors: dict[str, str] = {}
+    sec = form.get("section", "quant")
+    if sec not in ("quant", "verbal"):
+        errors["section"] = "must be quant or verbal"
+    topic = (form.get("topic") or "").strip().lower()
+    if topic not in TOPICS:
+        errors["topic"] = "pick a topic: " + ", ".join(TOPICS)
+    miss = {}
+    for key in ("miss_content", "miss_careless", "miss_time"):
+        try:
+            miss[key] = _int(form.get(key), 0) or 0
+        except ValueError:
+            errors[key] = "must be a whole number"
+    base = {"date": form.get("date"), "type": form.get("type") or "practice_set", "focus_topic": topic,
+            "label": form.get("source"), f"{sec}1_correct": form.get("correct"), f"{sec}1_total": form.get("total"),
+            f"{sec}1_unanswered": form.get("unanswered"), f"{sec}1_minutes": form.get("minutes")}
+    try:
+        clean = validate_result(base)
+    except EntryError as e:
+        errors.update(e.errors)
+        raise EntryError(errors) from None
+    if errors:
+        raise EntryError(errors)
+    s = clean["sections"][0]
+    wrong = s["total"] - s["correct"] - s["unanswered"]
+    if sum(miss.values()) > max(wrong + s["unanswered"], 0):
+        raise EntryError({"misses": f"misses by cause ({sum(miss.values())}) exceed the {wrong + s['unanswered']} questions you missed"})
+    clean["errors"] = ([(topic, "content_gap")] * miss["miss_content"] + [(topic, "careless")] * miss["miss_careless"]
+                       + [(topic, "time_out")] * miss["miss_time"])
+    return clean
+
+
+def delete_result(conn: sqlite3.Connection, rid: int) -> None:
+    row = conn.execute("SELECT source FROM result WHERE id=?", (rid,)).fetchone()
+    if row is None:
+        raise LookupError("result not found")
+    if row["source"] == "seed":
+        raise EntryError({"result": "the baseline cannot be deleted"})
+    with conn:
+        conn.execute("DELETE FROM error_entry WHERE result_id=?", (rid,))
+        conn.execute("DELETE FROM result WHERE id=?", (rid,))  # sections and topic rows cascade
+
+
+def recent_work(conn: sqlite3.Connection, limit: int = 15) -> list[dict]:
+    out = []
+    for r in conn.execute("SELECT * FROM result ORDER BY date DESC, id DESC LIMIT ?", (limit,)):
+        secs = conn.execute("SELECT * FROM section_result WHERE result_id=? ORDER BY section DESC, n", (r["id"],)).fetchall()
+        correct = sum(x["correct"] or 0 for x in secs)
+        total = sum(x["total"] or 0 for x in secs)
+        seconds = sum(x["seconds"] or 0 for x in secs)
+        topics = [f"{t['topic']} {t['correct']}/{t['total']}" for t in conn.execute("SELECT * FROM topic_result WHERE result_id=?", (r["id"],))]
+        errs: dict[str, int] = {}
+        for e in conn.execute("SELECT error_type FROM error_entry WHERE result_id=?", (r["id"],)):
+            errs[e["error_type"]] = errs.get(e["error_type"], 0) + 1
+        art = conn.execute("SELECT id, path FROM artifact WHERE result_id=? AND path IS NOT NULL", (r["id"],)).fetchall()
+        out.append({"id": r["id"], "date": r["date"], "type": r["type"], "label": r["label"], "seed": r["source"] == "seed",
+                    "correct": correct, "total": total, "pct": round(100 * correct / total) if total else None,
+                    "sec_per_q": round(seconds / total) if seconds and total else None, "topics": topics, "errors": errs,
+                    "scaled": {k: r[f"scaled_{k}"] for k in ("quant", "verbal", "writing") if r[f"scaled_{k}"] is not None},
+                    "images": [Path(a["path"]).name for a in art], "sections": [x["section"] for x in secs]})
+    return out
 
 
 def parse_shorthand(text: str) -> list[tuple[str, str]]:

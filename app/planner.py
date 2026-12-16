@@ -9,7 +9,7 @@ import sqlite3
 from concurrent.futures import ThreadPoolExecutor
 from datetime import date, timedelta
 
-from . import ai, metrics, plan_store
+from . import ai, metrics, plan_store, smart
 
 # Spec 11 §4.1: (minutes per question or None, timed)
 COSTS: dict[str, tuple[float | None, bool]] = {
@@ -254,7 +254,9 @@ def history_text(conn: sqlite3.Connection, plan: dict | None, start: date, test:
     snap = metrics.dashboard(conn, p, start)
     data = {"best_scores": snap["scores"], "weak_topics": [t for t in snap["topics"][:3]], "recent_errors_by_week": snap["errors"][-2:],
             "pacing": snap["pacing"][-3:], "streak": snap["streak"]}
-    return "\nHISTORY (use it to adapt):\n" + "\n".join(lines) + "\nMETRICS: " + json.dumps(data, default=str) + "\n"
+    notes = smart.recent_insights(conn)
+    extra = ("\nLEARNER NOTES FROM IMPORTS: " + json.dumps(notes)) if notes else ""
+    return "\nHISTORY (use it to adapt):\n" + "\n".join(lines) + "\nMETRICS: " + json.dumps(data, default=str) + extra + "\n"
 
 
 def generate_plan(conn: sqlite3.Connection, client, today: date | None = None, on_progress=None, on_step=None,

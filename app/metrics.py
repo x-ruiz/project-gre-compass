@@ -72,9 +72,8 @@ def trajectory(conn, profile) -> dict:
 
 def topic_accuracy(conn) -> list[dict]:
     rows = conn.execute(
-        "SELECT r.focus_topic AS topic, r.date, SUM(s.correct) c, SUM(s.total) t FROM section_result s"
-        " JOIN result r ON r.id=s.result_id WHERE r.focus_topic IS NOT NULL AND r.source='entry'"
-        " GROUP BY r.id ORDER BY r.date, r.id").fetchall()
+        "SELECT t.topic, t.correct c, t.total t FROM topic_result t JOIN result r ON r.id=t.result_id"
+        " WHERE r.source='entry' ORDER BY r.date, r.id, t.id").fetchall()
     by: dict[str, list] = defaultdict(list)
     for r in rows:
         by[r["topic"]].append((r["c"] or 0, r["t"] or 0))

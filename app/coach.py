@@ -4,7 +4,7 @@ import re
 import sqlite3
 from datetime import date, datetime, timedelta
 
-from . import ai, metrics, plan_store, planner
+from . import ai, metrics, plan_store, planner, smart
 
 VERDICTS = {"on_track_163", "on_track_160_162", "consider_retake"}
 REPORT_TOOL = {"name": "submit_report", "description": "Submit the weekly coaching report.",
@@ -35,6 +35,7 @@ def snapshot(conn: sqlite3.Connection, today: date) -> dict:
     return {"today": today.isoformat(), "days_remaining": d["remaining"], "target_quant": [p["target_quant_lo"], p["target_quant_hi"]],
             "scores": d["scores"], "topics": d["topics"], "weekly_errors": d["errors"][-2:], "pacing": d["pacing"][-4:],
             "streak": d["streak"], "week_sessions": d["week"], "days_since_last_result": d["stale"],
+            "recent_notes": smart.recent_insights(conn),
             "dates_to_plan": [{"date": x.isoformat(), "kind": pdays[x.isoformat()]["kind"], "focus_minutes": planner.FOCUS_MINUTES[pdays[x.isoformat()]["kind"]]} for x in want],
             "current_next_days": [pdays[x.isoformat()] for x in want]}
 

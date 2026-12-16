@@ -35,6 +35,7 @@ Everything the GRE tool needs, and nothing it doesn't. Copy this file, edit the 
 4. Pacing drills: finishing quant sections, when to skip or guess, a per-question time budget.
 5. A test-week taper, plus logistics for the day before and the morning of the test.
 6. A reduced-intensity retake plan if the score lands below 163.
+7. Favor quant practice to verbal practice 95 - 5
 
 ## How to work with me
 - Be realistic, not optimistic. Give honest ranges and name what would change them.

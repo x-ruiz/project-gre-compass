@@ -32,14 +32,16 @@ class ClaudeClient:
         import anthropic
         self._c = anthropic.Anthropic(api_key=api_key)
 
-    def complete_json(self, system: str, user: str, tool: dict, max_tokens: int = 24000, on_progress=None, effort: str = "medium") -> dict:
+    def complete_json(self, system: str, user: str, tool: dict, max_tokens: int = 24000, on_progress=None, effort: str = "medium", images=None) -> dict:
         """Structured output: the API constrains the reply to the schema (forced tool_choice is rejected on this model)."""
         parts: list[str] = []
         size = 0
         try:
             with self._c.messages.stream(
                 model=config.ai_model(), max_tokens=max_tokens, system=system,
-                messages=[{"role": "user", "content": user}],
+                messages=[{"role": "user", "content": [
+                    *[{"type": "image", "source": {"type": "base64", "media_type": mt, "data": b64}} for mt, b64 in (images or [])],
+                    {"type": "text", "text": user}]}],
                 output_config={"effort": effort, "format": {"type": "json_schema", "schema": strict_schema(tool["input_schema"])}},
             ) as stream:
                 for chunk in stream.text_stream:

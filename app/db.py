@@ -49,6 +49,22 @@ CREATE TABLE study_session (
     (4, "CREATE TABLE plan (id INTEGER PRIMARY KEY AUTOINCREMENT, created_at TEXT NOT NULL, active INTEGER NOT NULL DEFAULT 1, body TEXT NOT NULL);"),
     (5, "CREATE TABLE coach_report (id INTEGER PRIMARY KEY AUTOINCREMENT, created_at TEXT NOT NULL, body TEXT NOT NULL, accepted INTEGER NOT NULL DEFAULT 0, superseded INTEGER NOT NULL DEFAULT 0);"),
     (6, "ALTER TABLE study_session ADD COLUMN outcome TEXT NOT NULL DEFAULT 'plan'; ALTER TABLE study_session ADD COLUMN actual_note TEXT;"),
+    (7, """
+CREATE TABLE topic_result (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  result_id INTEGER NOT NULL REFERENCES result(id) ON DELETE CASCADE,
+  topic TEXT NOT NULL, correct INTEGER NOT NULL, total INTEGER NOT NULL
+);
+CREATE TABLE artifact (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  result_id INTEGER REFERENCES result(id) ON DELETE SET NULL,
+  created_at TEXT NOT NULL, kind TEXT NOT NULL, path TEXT, raw_text TEXT, extracted TEXT, insights TEXT
+);
+INSERT INTO topic_result (result_id, topic, correct, total)
+  SELECT r.id, r.focus_topic, COALESCE(SUM(s.correct),0), COALESCE(SUM(s.total),0)
+  FROM result r JOIN section_result s ON s.result_id=r.id
+  WHERE r.focus_topic IS NOT NULL AND r.source='entry' GROUP BY r.id;
+"""),
 ]
 
 
@@ -93,3 +109,44 @@ def open_db(data_dir: Path) -> sqlite3.Connection:
     conn = connect(data_dir / "gre.db")
     migrate(conn)
     return conn
+
+
+LOG_TABLES = ["topic_result", "error_entry", "section_result", "artifact", "result", "study_session", "trophy_unlock", "coach_report"]
+
+
+def backup(conn: sqlite3.Connection, data_dir: Path) -> Path:
+    """Consistent online backup of the database (and uploaded files) before any destructive step."""
+    import shutil
+    from datetime import datetime
+    stamp = datetime.now().strftime("%Y%m%d-%H%M%S")
+    bdir = Path(data_dir) / "backups"
+    bdir.mkdir(parents=True, exist_ok=True)
+    dest = bdir / f"gre-{stamp}.db"
+    out = sqlite3.connect(str(dest))
+    try:
+        conn.backup(out)
+    finally:
+        out.close()
+    up = Path(data_dir) / "uploads"
+    if up.exists():
+        shutil.copytree(up, bdir / f"uploads-{stamp}", dirs_exist_ok=True)
+    return dest
+
+
+def reset(conn: sqlite3.Connection, data_dir: Path, scope: str) -> Path:
+    """Back up, then clear. scope 'logs' keeps profile and plans (re-seeding the baseline); 'all' keeps only the schema."""
+    if scope not in ("logs", "all"):
+        raise ValueError("scope must be 'logs' or 'all'")
+    dest = backup(conn, data_dir)  # if this raises, nothing is deleted
+    from . import profile as prof
+    row = conn.execute("SELECT raw_markdown FROM profile WHERE id=1").fetchone()
+    raw = row["raw_markdown"] if row else None
+    with conn:
+        for t in LOG_TABLES:
+            conn.execute(f"DELETE FROM {t}")
+        if scope == "all":
+            conn.execute("DELETE FROM profile")
+            conn.execute("DELETE FROM plan")
+    if scope == "logs" and raw:
+        prof.import_profile(conn, raw)
+    return dest

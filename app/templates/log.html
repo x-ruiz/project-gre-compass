@@ -1,14 +1,67 @@
 {% extends "base.html" %}{% block title %}Log · GRE Tool{% endblock %}
+{% macro opts(items, sel) %}{% for t in items %}<option value="{{ t }}" {{ 'selected' if sel==t }}>{{ t.replace('_',' ') }}</option>{% endfor %}{% endmacro %}
 {% block content %}
-<h1>Log</h1><p class="sub">Under a minute. Tab through, Enter to save.</p>
+<h1>Log your work</h1><p class="sub">A set from the books takes ten seconds. Screenshots and messy notes work too.</p>
 {% if ok %}<div class="ok">{{ ok }}</div>{% endif %}
-{% if errors %}<div class="err"><ul>{% for k,v in errors.items() %}<li><b>{{ k }}</b>: {{ v }}</li>{% endfor %}</ul></div>{% endif %}
-<div class="grid g2">
-<div class="card" style="grid-column:1/-1"><h2>Timed set / mini-check / practice test</h2>
+{% if errors %}<div class="err"><ul style="margin:0;padding-left:18px">{% for k,v in errors.items() %}<li><b>{{ k }}</b>: {{ v }}</li>{% endfor %}</ul></div>{% endif %}
+
+{% if draft %}
+<div class="card" style="margin-bottom:16px;border-color:var(--accent2)"><h2>Review what was found</h2>
+<p class="muted">Fix anything that looks wrong, untick sets you don't want, then save. Nothing is saved until you confirm.</p>
+<form method="post" action="/log/smart/save"><input type="hidden" name="artifact_id" value="{{ draft.id }}"><input type="hidden" name="n_sets" value="{{ draft.sets|length }}">
+{% for s in draft.sets %}{% set i = loop.index0 %}
+<div class="bcard"><label class="done" style="border-style:solid"><input type="checkbox" name="s{{ i }}_keep" value="1" checked><div><b>Set {{ loop.index }}</b><span>Keep this set</span></div></label>
+<div class="row"><div><label>Source</label><input name="s{{ i }}_source" value="{{ s.source }}"></div>
+<div><label>Date</label><input type="date" name="s{{ i }}_date" value="{{ s.date }}"></div>
+<div><label>Section</label><select name="s{{ i }}_section">{{ opts(['quant','verbal'], s.section) }}</select></div>
+<div><label>Kind</label><select name="s{{ i }}_kind">{{ opts(types, s.kind) }}</select></div></div>
+<div class="row"><div><label>Questions</label><input name="s{{ i }}_total" value="{{ s.total }}"></div><div><label>Correct</label><input name="s{{ i }}_correct" value="{{ s.correct }}"></div>
+<div><label>Blank</label><input name="s{{ i }}_unanswered" value="{{ s.unanswered }}"></div><div><label>Minutes</label><input name="s{{ i }}_minutes" value="{{ s.minutes if s.minutes else '' }}"></div></div>
+<div class="grid g2"><div><label>By topic (one per line: geometry 4/6)</label>
+<textarea name="s{{ i }}_topics">{% if s.topics is string %}{{ s.topics }}{% else %}{% for t in s.topics %}{{ t.topic }} {{ t.correct }}/{{ t.total }}
+{% endfor %}{% endif %}</textarea></div>
+<div><label>Misses by cause (e.g. 2 geometry careless, 1 algebra content)</label>
+<textarea name="s{{ i }}_errors">{% if s.errors is string %}{{ s.errors }}{% else %}{% set ns = namespace(d={}) %}{% for e in s.errors %}{% set k = e.topic ~ '|' ~ e.error_type %}{% if ns.d.update({k: (ns.d.get(k, 0) + 1)}) %}{% endif %}{% endfor %}{% for k, n in ns.d.items() %}{{ n }} {{ k.split('|')[0] }} {{ {'content_gap':'content','careless':'careless','time_out':'time'}[k.split('|')[1]] }}
+{% endfor %}{% endif %}</textarea></div></div></div>
+{% endfor %}
+<label>Insights for your coach (one per line)</label><textarea name="insights">{% for x in draft.insights %}{{ x }}
+{% endfor %}</textarea>
+<div class="actions"><button>Save sets</button></div></form>
+<form method="post" action="/log/smart/discard" style="margin-top:8px"><input type="hidden" name="artifact_id" value="{{ draft.id }}"><button class="ghost">Discard</button></form></div>
+{% endif %}
+
+<div class="sched">
+<div>
+<div class="card" style="margin-bottom:16px"><h2>Quick practice set</h2>
+<form method="post" action="/log/set">
+{% set sp = set_prefill or {} %}
+<div class="row"><div><label>Date</label><input type="date" name="date" value="{{ sp.date or today }}" max="{{ today }}" required></div>
+<div><label>Section</label><select name="section">{{ opts(['quant','verbal'], sp.section) }}</select></div>
+<div style="grid-column:span 2"><label>Topic</label><select name="topic">{{ opts(topics, sp.topic) }}</select></div></div>
+<label>Source (book, chapter, set)</label><input name="source" placeholder="e.g. Official Guide Quant, Practice Set 3" value="{{ sp.source or '' }}" maxlength="120" autofocus>
+<div class="row"><div><label>Correct</label><input name="correct" inputmode="numeric" required value="{{ sp.correct or '' }}"></div>
+<div><label>Out of</label><input name="total" inputmode="numeric" required value="{{ sp.total or 15 }}"></div>
+<div><label>Minutes</label><input name="minutes" inputmode="decimal" value="{{ sp.minutes or '' }}"></div>
+<div><label>Blank</label><input name="unanswered" inputmode="numeric" value="{{ sp.unanswered or '' }}"></div></div>
+<label>Why you missed them</label>
+<div class="row"><div><label>Content gap</label><input name="miss_content" inputmode="numeric" value="{{ sp.miss_content or '' }}"></div>
+<div><label>Careless</label><input name="miss_careless" inputmode="numeric" value="{{ sp.miss_careless or '' }}"></div>
+<div><label>Ran out of time</label><input name="miss_time" inputmode="numeric" value="{{ sp.miss_time or '' }}"></div></div>
+<p><button>Save set</button></p></form></div>
+
+<div class="card" style="margin-bottom:16px"><h2>📸 Smart import</h2>
+<p class="muted">Upload screenshots of graded sets and/or paste notes or a score table. The AI reads them, you review, then it saves with the original kept.</p>
+<form method="post" action="/log/smart" enctype="multipart/form-data" onsubmit="var b=this.querySelector('button');b.disabled=true;b.textContent='Reading… up to a minute';">
+<input type="file" name="files" accept="image/png,image/jpeg,image/webp,image/gif" multiple>
+<label>Notes or pasted text (optional)</label><textarea name="text" placeholder="e.g. Did 15 geometry from the OG, got 11, two careless slips, ran out of time on the last 3"></textarea>
+<p><button>Read it</button></p></form></div>
+
+<details class="notes card" style="margin-bottom:16px"><summary>Full test, mini-check, or timed section</summary>
 <form method="post" action="/log/result">
-<div class="row"><div><label>Date</label><input type="date" name="date" value="{{ prefill.date or today }}" max="{{ today }}" autofocus required></div>
-<div><label>Type</label><select name="type">{% for t in types %}<option value="{{ t }}" {{ 'selected' if (prefill.type or 'timed_set')==t }}>{{ t.replace('_',' ') }}</option>{% endfor %}</select></div>
-<div><label>Focus topic (optional)</label><select name="focus_topic"><option value="">mixed</option>{% for t in topics %}<option {{ 'selected' if prefill.focus_topic==t }}>{{ t }}</option>{% endfor %}</select></div></div>
+<div class="row"><div><label>Date</label><input type="date" name="date" value="{{ prefill.date or today }}" max="{{ today }}" required></div>
+<div><label>Type</label><select name="type">{{ opts(types, prefill.type or 'timed_set') }}</select></div>
+<div><label>Focus topic</label><select name="focus_topic"><option value="">mixed</option>{{ opts(topics, prefill.focus_topic) }}</select></div></div>
+<label>Name or source</label><input name="label" placeholder="e.g. POWERPREP 2" value="{{ prefill.label or '' }}">
 <div class="grid g2">{% for sec,n in rows %}{% set p = sec ~ n ~ '_' %}
 <div><label>{{ sec|capitalize }} section {{ n }}</label><div class="row">
 <input name="{{ p }}correct" inputmode="numeric" placeholder="correct" value="{{ prefill[p~'correct'] or '' }}">
@@ -18,16 +71,31 @@
 <div class="row"><div><label>Scaled Quant</label><input name="scaled_quant" inputmode="numeric" value="{{ prefill.scaled_quant or '' }}"></div>
 <div><label>Scaled Verbal</label><input name="scaled_verbal" inputmode="numeric" value="{{ prefill.scaled_verbal or '' }}"></div>
 <div><label>Writing</label><input name="scaled_writing" inputmode="decimal" value="{{ prefill.scaled_writing or '' }}"></div></div>
-<p><button>Save result</button></p></form></div>
-<div class="card"><h2>Error log (bulk)</h2><form method="post" action="/log/errors">
-<label>e.g. 3 geometry careless, 2 data interpretation content</label><textarea name="text">{{ err_text or '' }}</textarea>
+<p><button>Save result</button></p></form>
+<h2 style="margin-top:16px">Paste a score report</h2><form method="post" action="/log/import">
+<textarea name="report" placeholder="Paste the POWERPREP score summary…"></textarea><p><button class="ghost">Parse and prefill</button></p></form></details>
+
+<details class="notes card" style="margin-bottom:16px"><summary>Errors only, or a daily session</summary>
+<form method="post" action="/log/errors"><label>Bulk errors, e.g. 3 geometry careless, 2 data interpretation content</label><textarea name="text">{{ err_text or '' }}</textarea>
 <label>Attach to</label><select name="result_id"><option value="">latest result</option>{% for r in recent %}<option value="{{ r.id }}">{{ r.date }} · {{ r.type.replace('_',' ') }}</option>{% endfor %}</select>
-<p class="muted" style="font-size:12px">Types: content, careless, time. Topics: {{ topics|join(', ') }}.</p><p><button>Log errors</button></p></form></div>
-<div class="card"><h2>Daily session</h2><form method="post" action="/log/session">
-<div class="row"><div><label>Date</label><input type="date" name="date" value="{{ today }}" max="{{ today }}"></div>
-<div><label>Minutes</label><input name="minutes" value="60" inputmode="numeric"></div></div>
-<label>Focus topic</label><select name="focus_topic"><option value="">—</option>{% for t in topics %}<option>{{ t }}</option>{% endfor %}</select>
-<label><input type="checkbox" name="completed" checked style="width:auto"> Completed</label><p><button>Save session</button></p></form></div>
-<div class="card" style="grid-column:1/-1"><h2>Paste a score report</h2><form method="post" action="/log/import">
-<textarea name="report" placeholder="Paste the POWERPREP score summary…"></textarea><p><button class="ghost">Parse and prefill</button></p></form></div>
-</div>{% endblock %}
+<p><button>Log errors</button></p></form>
+<h2 style="margin-top:16px">Daily session</h2><form method="post" action="/log/session">
+<div class="row"><div><label>Date</label><input type="date" name="date" value="{{ today }}" max="{{ today }}"></div><div><label>Minutes</label><input name="minutes" value="60" inputmode="numeric"></div></div>
+<label>Focus topic</label><select name="focus_topic"><option value="">—</option>{{ opts(topics, none) }}</select>
+<label><input type="checkbox" name="completed" checked style="width:auto"> Completed</label><p><button>Save session</button></p></form></details>
+</div>
+
+<div class="card"><h2>Recent work</h2>
+{% if not feed %}<p class="muted">Nothing logged yet.</p>{% endif %}
+{% for w in feed %}<div class="bcard" style="margin-top:8px"><div class="top"><span class="em">{{ {'practice_set':'📘','timed_set':'⏱','mini_check':'📝','practice_test':'🧪','diagnostic':'🏁'}.get(w.type,'📘') }}</span>
+<div style="flex:1"><h3>{{ w.label or w.type.replace('_',' ')|capitalize }}</h3><span class="muted" style="font-size:12px">{{ w.date }} · {{ w.type.replace('_',' ') }}{% if w.seed %} · baseline{% endif %}</span></div>
+{% if not w.seed %}<form method="post" action="/log/result/{{ w.id }}/delete" onsubmit="return confirm('Delete this entry?')"><button class="ghost" title="Delete">🗑</button></form>{% endif %}</div>
+<div class="chips">{% if w.total %}<span class="chip {{ 'good' if w.pct is not none and w.pct>=80 else ('warn' if w.pct is not none and w.pct>=60 else 'bad') }}">{{ w.correct }}/{{ w.total }} · {{ w.pct }}%</span>{% endif %}
+{% for k,v in w.scaled.items() %}<span class="chip">{{ k|capitalize }} {{ v }}</span>{% endfor %}
+{% if w.sec_per_q %}<span class="chip">⏱ {{ w.sec_per_q }} s/q</span>{% endif %}
+{% for t in w.topics %}<span class="chip">{{ t }}</span>{% endfor %}
+{% for k,n in w.errors.items() %}<span class="chip">{{ {'content_gap':'content','careless':'careless','time_out':'time'}[k] }} ×{{ n }}</span>{% endfor %}</div>
+{% for im in w.images %}<a href="/uploads/{{ im }}" target="_blank"><img src="/uploads/{{ im }}" alt="graded set" style="max-width:100%;max-height:120px;border-radius:8px;border:1px solid var(--line);margin-right:6px"></a>{% endfor %}
+</div>{% endfor %}</div>
+</div>
+{% endblock %}
