@@ -1,1 +1,28 @@
-{% extends "base.html" %}{% block content %}<h1>Dashboard</h1><p class="sub">Coming together…</p>{% endblock %}
+{% extends "base.html" %}{% block title %}Dashboard · GRE Tool{% endblock %}
+{% macro arrow(a) %}{% if a=='up' %}<span class="good">▲</span>{% elif a=='down' %}<span class="bad">▼</span>{% else %}<span class="muted">▬</span>{% endif %}{% endmacro %}
+{% block content %}
+<h1>Am I improving?</h1><p class="sub">{{ d.remaining }} days to {{ profile.test_date }} · target Quant {{ profile.target_quant_lo }}–{{ profile.target_quant_hi }}</p>
+{% if d.stale is none or d.stale >= 5 %}<div class="err">📝 {% if d.stale is none %}No scores logged yet.{% else %}No scores logged in {{ d.stale }} days.{% endif %}
+Take a timed set or mini-check and <a href="/log">log it</a> so the plan can adapt.</div>{% endif %}
+{% if today_plan %}<div class="card" style="margin-bottom:16px"><h2>Today</h2>{{ today_plan|safe }}</div>{% endif %}
+<div class="grid g3">
+<div class="card"><span class="muted">Quant (best)</span><div class="big">{{ d.scores.quant.best or '–' }}</div>
+<span class="muted">vs last week {{ arrow(d.scores.quant.vs_week) }} · vs baseline {{ arrow(d.scores.quant.vs_baseline) }} {{ '%+d' % d.scores.quant.delta_baseline }}</span></div>
+<div class="card"><span class="muted">Verbal (best)</span><div class="big">{{ d.scores.verbal.best or '–' }}</div>
+<span class="muted">vs last week {{ arrow(d.scores.verbal.vs_week) }} · vs baseline {{ arrow(d.scores.verbal.vs_baseline) }} {{ '%+d' % d.scores.verbal.delta_baseline }}</span></div>
+<div class="card"><span class="muted">Streak</span><div class="big">{{ d.streak }} 🔥</div>
+<span class="muted">This week {{ d.week.done }}/{{ d.week.planned }} sessions · Level {{ xp.level }}</span></div></div>
+<div class="grid g2" style="margin-top:16px">
+<div class="card"><h2>Quant trajectory vs target band</h2>{{ traj_svg }}<span class="muted" style="font-size:12px">Hollow dots are estimates from accuracy.</span></div>
+<div class="card"><h2>Next trophy</h2>{% if nxt %}<div style="font-size:28px">{{ nxt.icon }} {{ nxt.name }}</div><p class="muted">{{ nxt.desc }}</p>
+<div class="bar"><i style="width:{{ (nxt.progress*100)|round }}%"></i></div><p><a href="/trophies">Trophy case →</a></p>{% else %}All trophies earned!{% endif %}
+<h2 style="margin-top:18px">Streak calendar</h2><div class="cal">{% for c in d.calendar %}<i class="{{ 'd' if c.done }} {{ 't' if c.today }}" title="{{ c.date }}"></i>{% endfor %}</div></div>
+<div class="card"><h2>Strengths by topic</h2>{% if d.topics %}<table>{% for t in d.topics %}<tr><td>{{ t.topic }}{% if t.weakest %} <span class="pill warn">focus</span>{% endif %}</td>
+<td>{{ ((t.acc or 0)*100)|round }}%</td><td>{{ arrow(t.trend) }}</td><td class="muted">{{ t.correct }}/{{ t.total }}</td></tr>{% endfor %}</table>
+{% else %}<p class="muted">No topic data yet. Log a set with a focus topic.</p>{% endif %}</div>
+<div class="card"><h2>Errors per week</h2>{% if d.errors %}{{ err_svg }}<span class="muted" style="font-size:12px"><b style="color:#7c3aed">■</b> content <b style="color:#fbbf24">■</b> careless <b style="color:#f87171">■</b> time-out</span>
+{% else %}<p class="muted">No errors logged yet.</p>{% endif %}</div>
+<div class="card"><h2>Pacing: unanswered per quant section</h2>{% if d.pacing %}{{ unans_svg }}<table style="margin-top:8px"><tr><th>Date</th><th>Blank</th><th>s/q</th><th>Buffer</th><th>Acc (attempted)</th></tr>
+{% for p in d.pacing[-5:] %}<tr><td>{{ p.date }}</td><td>{{ p.unanswered }}</td><td>{{ p.sec_per_q or '–' }}</td><td>{{ ('%d:%02d' % (p.buffer//60, p.buffer%60)) if p.buffer is not none else '–' }}</td>
+<td>{{ ((p.acc_attempted*100)|round ~ '%') if p.acc_attempted is not none else '–' }}</td></tr>{% endfor %}</table>{% else %}<p class="muted">No pacing data yet.</p>{% endif %}</div></div>
+{% endblock %}

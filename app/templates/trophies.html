@@ -1,0 +1,12 @@
+{% extends "base.html" %}{% block title %}Trophies · GRE Tool{% endblock %}
+{% block content %}
+<h1>Trophy case</h1><p class="sub">Level {{ xp.level }} · {{ xp.xp }} XP</p>
+<div class="bar" style="margin-bottom:20px"><i style="width:{{ (xp.frac*100)|round }}%"></i></div>
+{% if nxt %}<div class="card" style="margin-bottom:16px"><span class="pill">Next within reach</span>
+<h2 style="margin-top:8px">{{ nxt.icon }} {{ nxt.name }}</h2><p class="muted">{{ nxt.desc }}</p>
+<div class="bar"><i style="width:{{ (nxt.progress*100)|round }}%"></i></div></div>{% endif %}
+<div class="grid g3">{% for t in items %}<div class="card trophy {{ 'earned' if t.earned }}"><div class="ico">{{ t.icon }}</div>
+<b>{{ t.name }}</b><p class="muted" style="margin:4px 0 10px">{{ t.desc }}</p>
+{% if t.earned %}<span class="pill good">Earned {{ t.when }}</span>{% else %}<div class="bar"><i style="width:{{ (t.progress*100)|round }}%"></i></div>
+<span class="muted" style="font-size:12px">{{ (t.progress*100)|round }}%</span>{% endif %}</div>{% endfor %}</div>
+{% endblock %}

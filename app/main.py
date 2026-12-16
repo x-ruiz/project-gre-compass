@@ -6,7 +6,7 @@ from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 
-from . import config, db, entry, profile as prof
+from . import config, db, entry, profile as prof, trophies
 
 HERE = Path(__file__).parent
 
@@ -23,6 +23,8 @@ def create_app(data_dir: Path | None = None) -> FastAPI:
         ctx.setdefault("profile", prof.get_profile(conn))
         ctx.setdefault("today", date.today().isoformat())
         ctx.setdefault("path", request.url.path)
+        ctx.setdefault("celebrate", trophies.unseen(conn))
+        ctx.setdefault("xp", trophies.xp(conn))
         return app.state.templates.TemplateResponse(request, name, ctx, status_code=status)
 
     app.state.render = render
