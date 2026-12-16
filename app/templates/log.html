@@ -17,7 +17,7 @@
 <div><label>Kind</label><select name="s{{ i }}_kind">{{ opts(types, s.kind) }}</select></div></div>
 <div class="row"><div><label>Questions</label><input name="s{{ i }}_total" value="{{ s.total }}"></div><div><label>Correct</label><input name="s{{ i }}_correct" value="{{ s.correct }}"></div>
 <div><label>Blank</label><input name="s{{ i }}_unanswered" value="{{ s.unanswered }}"></div><div><label>Minutes</label><input name="s{{ i }}_minutes" value="{{ s.minutes if s.minutes else '' }}"></div></div>
-<div class="grid g2"><div><label>By topic (one per line: geometry 4/6)</label>
+<div class="grid g2"><div><label>By topic (one per line: geometry 4/6; leave blank if unknown)</label>
 <textarea name="s{{ i }}_topics">{% if s.topics is string %}{{ s.topics }}{% else %}{% for t in s.topics %}{{ t.topic }} {{ t.correct }}/{{ t.total }}
 {% endfor %}{% endif %}</textarea></div>
 <div><label>Misses by cause (e.g. 2 geometry careless, 1 algebra content)</label>

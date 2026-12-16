@@ -97,3 +97,36 @@ def test_no_key_and_nothing_found(seeded, monkeypatch):  # TC-008
 def test_unsafe_upload_names_404(seeded):  # TC-009
     for n in ("../gre.db", "x.png", "a" * 32 + ".exe", "%2e%2e%2fgre.db"):
         assert seeded.get(f"/uploads/{n}").status_code == 404
+
+
+def test_placeholder_topics_are_skipped_not_an_error(seeded):  # Spec 17 TC-003
+    use(seeded, FakeAI(OUT)); upload(seeded)
+    c = conn_of(seeded)
+    aid = c.execute("SELECT id FROM artifact").fetchone()[0]
+    r = seeded.post("/log/smart/save", data=save_form(aid, s0_topics="other 15/15", s0_errors=""))
+    assert r.status_code == 303
+    assert c.execute("SELECT COUNT(*) FROM topic_result").fetchone()[0] == 0
+    assert c.execute("SELECT COUNT(*) FROM result WHERE source='entry'").fetchone()[0] == 1
+
+
+def test_schema_has_no_catch_all_topic():  # Spec 17 TC-001
+    topics = smart.IMPORT_TOOL["input_schema"]["properties"]["sets"]["items"]["properties"]["topics"]["items"]["properties"]["topic"]["enum"]
+    assert "other" not in topics and "geometry" in topics
+    assert "never invent a catch-all topic" in smart.SYSTEM
+
+
+def test_extraction_prompt_carries_earlier_analysis(seeded):  # Spec 17 TC-002
+    c = conn_of(seeded)
+    seeded.post("/log/set", data={"date": TODAY, "section": "quant", "topic": "geometry", "source": "OG Quant PS 1", "correct": "8", "total": "10"})
+    fake = FakeAI(OUT)
+    use(seeded, fake)
+    upload(seeded)
+    prompt = fake.calls[0][1]
+    assert "LEARNER CONTEXT" in prompt and "OG Quant PS 1" in prompt and "geometry" in prompt
+
+
+def test_garbage_topic_is_still_an_error(seeded):  # Spec 17 TC-004
+    use(seeded, FakeAI(OUT)); upload(seeded)
+    aid = conn_of(seeded).execute("SELECT id FROM artifact").fetchone()[0]
+    r = seeded.post("/log/smart/save", data=save_form(aid, s0_topics="astrology 1/2"))
+    assert r.status_code == 422 and "could not read" in r.text

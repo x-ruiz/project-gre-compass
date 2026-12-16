@@ -14,7 +14,7 @@ MAX_PDF_BYTES = 10_000_000
 MAX_PDF_PAGES = 30
 MAX_FILES = 4
 KINDS = ["practice_set", "timed_set", "mini_check", "practice_test"]
-TOPIC_ENUM = entry.TOPICS + ["other"]
+TOPIC_ENUM = list(entry.TOPICS)  # no "other": classify, or leave the list empty
 
 IMPORT_TOOL = {"name": "submit_import", "description": "Submit the sets found in the screenshots and notes.",
                "input_schema": {"type": "object", "properties": {
@@ -40,11 +40,14 @@ SYSTEM = """You read GRE practice material: screenshots of graded sets, score ta
 Extract every set you can see. Rules:
 - Use only what is visible or stated. Never invent numbers. Unknown counts are 0 and unknown dates are empty.
 - total is the number of questions, correct is how many were right (green check or marked correct), unanswered is blanks or skipped.
-- topics: break the set down by topic whenever per-question topics or categories are shown; otherwise, if the whole set is clearly one topic, give one row. Use only the allowed topic names, or "other".
+- topics: classify EVERY question into one allowed topic and return counts per topic (the counts must add up to the set total). Use the question content, headings, or labels when visible, and use the learner context below (earlier sets from the same source, topic history) to stay consistent. Mixed sets are the normal case: do not collapse them into one topic. Only if you truly cannot tell, return an empty list; never invent a catch-all topic.
 - errors: one row per wrong answer when the cause can be inferred from the material (careless, content_gap, time_out); otherwise leave the list empty.
 - insights: short factual observations that would help a coach (pace problems, guessing, topics that tripped them up, how it felt).
 - Nothing recognizable: return empty sets.
 Reply with JSON matching the schema."""
+
+
+UNCLASSIFIED = {"other", "mixed", "unknown", "unclassified", "n/a", "none"}
 
 
 class SmartError(Exception):
@@ -75,8 +78,22 @@ def safe_name(name: str) -> bool:
     return bool(re.fullmatch(r"[0-9a-f]{32}\.(png|jpg|gif|webp|pdf)", name))
 
 
-def extract(client, text: str, images: list[tuple[str, str]]) -> dict:
-    user = "LEARNER NOTES (may be empty):\n" + (text.strip() or "(none)") + f"\n\nToday is {date.today().isoformat()}."
+def context_text(conn: sqlite3.Connection) -> str:
+    """What the app already knows, so topic labels stay consistent with earlier analysis."""
+    from . import metrics
+    recent = []
+    for r in conn.execute("SELECT id, label FROM result WHERE source='entry' AND label IS NOT NULL ORDER BY date DESC, id DESC LIMIT 8"):
+        topics = [f"{t['topic']} {t['correct']}/{t['total']}" for t in conn.execute("SELECT * FROM topic_result WHERE result_id=?", (r["id"],))]
+        if topics:
+            recent.append({"source": r["label"], "topics": topics})
+    stats = [{"topic": t["topic"], "accuracy": round(t["acc"], 2), "questions": t["total"]} for t in metrics.topic_accuracy(conn)[:6]]
+    if not recent and not stats:
+        return ""
+    return "\n\nLEARNER CONTEXT (earlier analysis): " + json.dumps({"recent_sets": recent, "topic_accuracy": stats})
+
+
+def extract(client, text: str, images: list[tuple[str, str]], context: str = "") -> dict:
+    user = "LEARNER NOTES (may be empty):\n" + (text.strip() or "(none)") + f"\n\nToday is {date.today().isoformat()}." + context
     out = client.complete_json(SYSTEM, user, IMPORT_TOOL, 8000, effort="low", images=images)
     if not isinstance(out, dict) or not out.get("sets"):
         raise SmartError("Nothing recognizable was found. Use the quick set form, or try a clearer screenshot.")
@@ -102,7 +119,7 @@ def create_draft(conn: sqlite3.Connection, data_dir: Path, client, text: str, fi
         saved.append((raw, kind[1]))
     if not images and not text.strip():
         raise SmartError("add a screenshot or paste some notes")
-    out = extract(client, text, images)  # nothing is stored if extraction fails
+    out = extract(client, text, images, context_text(conn))  # nothing is stored if extraction fails
     up = Path(data_dir) / "uploads"
     up.mkdir(parents=True, exist_ok=True)
     names = []
@@ -136,6 +153,8 @@ def parse_topic_lines(text: str) -> list[dict]:
             continue
         m = re.match(r"^(.+?)\s+(\d+)\s*/\s*(\d+)$", line)
         topic = entry.ALIASES.get(m.group(1).strip().lower(), m.group(1).strip().lower()) if m else None
+        if m and topic in UNCLASSIFIED:  # not a topic: counts toward scores and pacing only
+            continue
         if not m or topic not in entry.TOPICS:
             raise entry.EntryError({"topics": f"could not read {line!r}; use lines like 'geometry 4/6'"})
         rows.append({"topic": topic, "correct": int(m.group(2)), "total": int(m.group(3))})
