@@ -14,7 +14,7 @@
 ## 1. Overview & Design
 
 ### TL;DR
-The GRE tool needs a runnable local shell before any tracking feature exists. This spec builds the one-command app, its SQLite store with a versioned schema, and the profile import that reads a person's markdown profile and seeds their baseline diagnostic. Every later spec (data entry, dashboard, gamification, plan and coaching loop) builds on this store and shell.
+The GRE tool needs a runnable local shell before any tracking feature exists. This spec builds the one-command app, its SQLite store with a versioned schema, and the profile import that reads a person's markdown profile and seeds their baseline diagnostic. Every later spec (data entry, dashboard, gamification, AI plan generation, schedule UI, coaching) builds on this store and shell.
 
 ### Architecture
 
@@ -60,8 +60,8 @@ flowchart LR
 ### Out of Scope (Non-Goals)
 - Data entry forms, metrics, charts, and dashboard (owned by later specs).
 - Trophies, XP, and celebrations (later spec).
-- Prep plan generation and the coaching export (later spec; this spec only stores the raw profile).
-- Accounts, cloud sync, and any outbound network call.
+- AI plan generation, the schedule UI, and coaching (later specs; this spec only stores the raw profile).
+- Accounts and cloud sync; this spec makes no outbound network call (AI features are added by their own specs).
 
 ---
 
@@ -172,7 +172,7 @@ Later specs own writes to `error_entry` and `study_session`; this spec creates t
 ## 5. Invariants & Failure Modes
 
 ### Key Invariants
-- **Loopback only:** The server never binds a non-loopback address and makes no outbound requests.
+- **Loopback only:** The server never binds a non-loopback address, and this spec adds no outbound requests.
 - **Atomic import:** A profile import either fully applies or leaves the database unchanged.
 - **Seed isolation:** Re-import touches only `source=seed` rows, never user-entered data.
 - **Raw preserved:** The stored markdown equals the uploaded bytes decoded as UTF-8.
