@@ -2,7 +2,7 @@
 
 | Field | Value |
 | :--- | :--- |
-| **Status** | `Draft (Pending Approval)` |
+| **Status** | `Approved` |
 | **Owner** | Xavier Ruiz |
 | **Component** | `gre-study-tool/app` · Python 3.11+, FastAPI, Jinja2 + HTMX, SQLite |
 | **Archetype / Tier** | HTTP Service (local) · Full Spec (`10–15 TCs`) |
