@@ -7,13 +7,18 @@ from datetime import date, datetime, timedelta
 from . import ai, metrics, plan_store
 
 VERDICTS = {"on_track_163", "on_track_160_162", "consider_retake"}
+REPORT_TOOL = {"name": "submit_report", "description": "Submit the weekly coaching report.",
+               "input_schema": {"type": "object", "properties": {
+                   "improved": {"type": "array", "items": {"type": "string"}},
+                   "regressed": {"type": "array", "items": {"type": "string"}},
+                   "changes": {"type": "array", "items": {"type": "object", "properties": {
+                       "change": {"type": "string"}, "number": {"type": "string"}}, "required": ["change", "number"]}},
+                   "verdict": {"type": "string", "enum": sorted(VERDICTS)}, "ask": {"type": "string"},
+                   "next_days": {"type": "array", "items": ai.DAY_SCHEMA}},
+                   "required": ["improved", "regressed", "changes", "verdict", "ask", "next_days"]}}
 
 SYSTEM = """You are a candid GRE coach reviewing one week of a learner's data. Every claim must cite a number from the snapshot.
-Return ONLY one JSON object:
-{"improved":["... (cite metric)"],"regressed":["..."],
- "changes":[{"change":"what changes in the plan","number":"the metric value that justifies it"}],
- "verdict":"on_track_163|on_track_160_162|consider_retake","ask":"what numbers to log next",
- "next_days":[<exactly the requested dates, same day schema as the plan: date, kind, minutes, blocks[{topic,resource,count,timed,done_when}]>]}
+Submit by calling the submit_report tool. `next_days` must be exactly the requested dates.
 Rules: weekday study/check days are exactly 60 minutes; practice tests only on weekends; use official or established resources only; never invent practice questions; be realistic, not optimistic."""
 
 
@@ -60,9 +65,8 @@ def generate_report(conn: sqlite3.Connection, client, today: date | None = None)
     violations: list[str] = []
     for _ in range(2):
         prompt = user if not violations else user + "\n\nFix these problems and return the full JSON again:\n- " + "\n- ".join(violations)
-        text = client.complete(SYSTEM, prompt, 12000)
         try:
-            rep = ai.extract_json(text)
+            rep = client.complete_json(SYSTEM, prompt, REPORT_TOOL, 12000)
             violations = validate_report(rep, snap["dates_to_plan"], test)
         except ValueError as e:
             rep, violations = {}, [f"not valid JSON: {e}"]

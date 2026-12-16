@@ -32,18 +32,28 @@ class ClaudeClient:
         import anthropic
         self._c = anthropic.Anthropic(api_key=api_key)
 
-    def complete(self, system: str, user: str, max_tokens: int = 24000, on_progress=None) -> str:
-        parts: list[str] = []
+    def complete_json(self, system: str, user: str, tool: dict, max_tokens: int = 24000, on_progress=None) -> dict:
+        """Force a tool call so the API returns structured input (never hand-parsed text)."""
+        n = 0
         try:
             with self._c.messages.stream(model=config.ai_model(), max_tokens=max_tokens, system=system,
-                                         messages=[{"role": "user", "content": user}]) as stream:
-                for chunk in stream.text_stream:
-                    parts.append(chunk)
-                    if on_progress:
-                        on_progress(sum(len(x) for x in parts))
+                                         messages=[{"role": "user", "content": user}], tools=[tool],
+                                         tool_choice={"type": "tool", "name": tool["name"]}) as stream:
+                for ev in stream:
+                    delta = getattr(ev, "delta", None)
+                    if getattr(ev, "type", "") == "content_block_delta" and getattr(delta, "type", "") == "input_json_delta":
+                        n += len(delta.partial_json)
+                        if on_progress:
+                            on_progress(n)
+                msg = stream.get_final_message()
         except Exception as e:  # network, auth, rate limit
             raise AIError(f"{type(e).__name__}: {e}") from e
-        return "".join(parts)
+        if msg.stop_reason == "max_tokens":
+            raise AIError("the reply hit the output token limit and was cut off; try again")
+        for blk in msg.content:
+            if getattr(blk, "type", "") == "tool_use":
+                return blk.input
+        raise AIError("the model did not return the requested structured output")
 
 
 def default_client() -> ClaudeClient:
@@ -60,13 +70,24 @@ def extract_json(text: str) -> dict:
     return json.loads(text[i:j + 1])
 
 
-SCHEMA_HELP = """Return ONLY one JSON object, no prose, with this shape:
-{"generated_for":"YYYY-MM-DD","assumptions":["..."],
- "weeks":[{"start":"YYYY-MM-DD (a Monday)","theme":"...","check_band":"e.g. Q158-161 on the weekly mini-check",
-   "days":[{"date":"YYYY-MM-DD","kind":"study|check|practice_test|rest|taper","minutes":60,
-     "blocks":[{"topic":"...","resource":"named official/established source and section","count":10,"timed":true,"done_when":"..."}]}]}],
- "milestones":[{"date":"YYYY-MM-DD","rule":"on track for 163+ if ...; 160-162 if ...; consider the retake path if ..."}],
- "contingency":"retake plan outline"}"""
+_BLOCK = {"type": "object", "properties": {"topic": {"type": "string"}, "resource": {"type": "string"},
+          "count": {"type": "integer"}, "timed": {"type": "boolean"}, "done_when": {"type": "string"}},
+          "required": ["topic", "resource", "count", "timed", "done_when"]}
+DAY_SCHEMA = {"type": "object", "properties": {"date": {"type": "string", "description": "YYYY-MM-DD"},
+              "kind": {"type": "string", "enum": sorted(KINDS)}, "minutes": {"type": "integer"},
+              "blocks": {"type": "array", "items": _BLOCK}}, "required": ["date", "kind", "minutes", "blocks"]}
+PLAN_TOOL = {"name": "submit_plan", "description": "Submit the complete week-by-week GRE plan.",
+             "input_schema": {"type": "object", "properties": {
+                 "generated_for": {"type": "string"}, "assumptions": {"type": "array", "items": {"type": "string"}},
+                 "weeks": {"type": "array", "items": {"type": "object", "properties": {
+                     "start": {"type": "string", "description": "a Monday, YYYY-MM-DD"}, "theme": {"type": "string"},
+                     "check_band": {"type": "string"}, "days": {"type": "array", "items": DAY_SCHEMA}},
+                     "required": ["start", "theme", "check_band", "days"]}},
+                 "milestones": {"type": "array", "items": {"type": "object", "properties": {
+                     "date": {"type": "string"}, "rule": {"type": "string"}}, "required": ["date", "rule"]}},
+                 "contingency": {"type": "string"}},
+                 "required": ["generated_for", "assumptions", "weeks", "milestones", "contingency"]}}
+SCHEMA_HELP = "Submit the finished plan by calling the submit_plan tool."
 
 PLAN_RULES = """You are a GRE coach writing a week-by-week plan. Hard rules:
 - Include every calendar date from the start date through the test date, each exactly once.
@@ -161,9 +182,8 @@ def generate_plan(conn: sqlite3.Connection, client, today: date | None = None, o
     violations: list[str] = []
     for attempt in range(2):
         prompt = user if not violations else user + "\n\nYour previous plan violated these rules; fix them and return the full JSON again:\n- " + "\n- ".join(violations[:20])
-        text = client.complete(system, prompt, on_progress=on_progress) if on_progress else client.complete(system, prompt)
         try:
-            plan = extract_json(text)
+            plan = client.complete_json(system, prompt, PLAN_TOOL, on_progress=on_progress)
             violations = validate_plan(plan, today, test_date)
         except ValueError as e:
             plan, violations = {}, [f"output was not valid JSON: {e}"]

@@ -26,15 +26,20 @@ def make_plan(start: date, test: date) -> dict:
 
 
 class FakeAI:
+    """Stands in for ClaudeClient.complete_json: returns dicts, raises exceptions, or parses text."""
+
     def __init__(self, *responses):
         self.responses = list(responses)
         self.calls = []
 
-    def complete(self, system, user, max_tokens=0, on_progress=None):
+    def complete_json(self, system, user, tool, max_tokens=0, on_progress=None):
         self.calls.append((system, user))
         if on_progress:
             on_progress(1234)
         r = self.responses.pop(0) if len(self.responses) > 1 else self.responses[0]
         if isinstance(r, Exception):
             raise r
-        return "```json\n" + json.dumps(r) + "\n```" if isinstance(r, dict) else r
+        if isinstance(r, str):
+            from app import ai
+            return ai.extract_json(r)
+        return r

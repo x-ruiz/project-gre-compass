@@ -39,7 +39,7 @@ flowchart LR
 - **Compact output instruction:** The prompt caps blocks per day and string length, which shortens the wait.
 
 ### Done Looks Like
-- A click returns immediately and the page shows elapsed time and progress (`TC-001`–`TC-005`).
+- A click returns immediately and the page shows elapsed time and progress (`TC-001`–`TC-007`).
 
 ---
 
@@ -65,6 +65,7 @@ flowchart LR
 | `REQ-03` | Allow only one running job | Avoid duplicate API spend | Ignore new starts while running |
 | `REQ-04` | Surface failures on the page | No silent spinner | Job state holds the error; any unexpected exception is captured |
 | `REQ-05` | Keep generation output compact | Shorter wait | Prompt limits blocks per day and string length |
+| `REQ-06` | Receive plans and reports as forced tool calls | Hand-parsed text broke on one stray quote | API returns structured input matching the schema; truncation raises a clear error |
 
 ---
 
@@ -113,3 +114,5 @@ flowchart LR
 | `TC-003` (`REQ-04`) | Unexpected exception in the job | Status `error` with the message |
 | `TC-004` (`REQ-01`) | Click generate | Redirect returned and the plan appears when the job finishes |
 | `TC-005` (`REQ-04`) | API error | Error shown on the schedule page; previous plan stays active |
+| `TC-006` (`REQ-06`) | Streamed tool call | Structured input returned and progress counts its characters |
+| `TC-007` (`REQ-06`) | Reply stops at the token limit | Clear "cut off" error; nothing stored |

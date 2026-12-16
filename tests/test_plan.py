@@ -127,3 +127,53 @@ def test_threaded_job_completes(pc):  # Spec 08 TC-004
             break
         time.sleep(0.1)
     assert pc.get("/plan/job").json()["status"] == "done" and plan_store.get_active(conn_of(pc)) is not None
+
+
+def test_tool_schema_and_forced_call():  # Spec 05 §4.1 via structured output
+    from app import ai
+    assert ai.PLAN_TOOL["name"] == "submit_plan" and "weeks" in ai.PLAN_TOOL["input_schema"]["required"]
+    kinds = ai.PLAN_TOOL["input_schema"]["properties"]["weeks"]["items"]["properties"]["days"]["items"]["properties"]["kind"]["enum"]
+    assert set(kinds) == ai.KINDS
+
+
+def test_truncated_reply_surfaces_clear_error(pc):
+    use(pc, FakeAI(ai.AIError("the reply hit the output token limit and was cut off; try again")))
+    pc.post("/plan/generate")
+    assert "cut off" in pc.get("/schedule").text
+
+
+def test_claude_client_reads_tool_input_and_reports_progress():
+    from types import SimpleNamespace as NS
+    from app import ai
+
+    class Stream:
+        def __enter__(self): return self
+        def __exit__(self, *a): return False
+        def __iter__(self):
+            for part in ('{"a":', '1}'):
+                yield NS(type="content_block_delta", delta=NS(type="input_json_delta", partial_json=part))
+        def get_final_message(self):
+            return NS(stop_reason="tool_use", content=[NS(type="tool_use", input={"a": 1})])
+
+    c = ai.ClaudeClient.__new__(ai.ClaudeClient)
+    seen = []
+    kw = {}
+    c._c = NS(messages=NS(stream=lambda **k: (kw.update(k), Stream())[1]))
+    assert c.complete_json("s", "u", ai.PLAN_TOOL, on_progress=seen.append) == {"a": 1}
+    assert seen == [5, 7] and kw["tool_choice"] == {"type": "tool", "name": "submit_plan"}
+
+
+def test_claude_client_max_tokens_is_an_error():
+    from types import SimpleNamespace as NS
+    from app import ai
+
+    class Stream:
+        def __enter__(self): return self
+        def __exit__(self, *a): return False
+        def __iter__(self): return iter(())
+        def get_final_message(self): return NS(stop_reason="max_tokens", content=[])
+
+    c = ai.ClaudeClient.__new__(ai.ClaudeClient)
+    c._c = NS(messages=NS(stream=lambda **k: Stream()))
+    with pytest.raises(ai.AIError, match="cut off"):
+        c.complete_json("s", "u", ai.PLAN_TOOL)
