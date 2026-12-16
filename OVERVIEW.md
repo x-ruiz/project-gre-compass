@@ -54,6 +54,7 @@ The generator is instructed to schedule official or established prep material (E
 | 07 | Weekly coaching: AI reads logged data, interprets trends, proposes plan changes | Implemented |
 | 08 | Plan generation progress: background job, live progress, on-page errors | Implemented |
 | 09 | Fast plan generation: code builds the calendar, parallel per-week model calls | Implemented |
+| 10 | Interactive schedule: month calendar, today card, action cards with done-when checklist | Implemented |
 
 ## Metrics the App Tracks
 

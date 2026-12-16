@@ -15,7 +15,7 @@ Data lives in `gre-study-tool/data/gre.db` (gitignored; override with `GRE_DATA_
 ## First-day flow
 
 1. Open the app and upload your profile on `/profile` (format below).
-2. Open `/schedule` and press **Generate my plan**; it runs in the background with a step counter and usually takes under a minute.
+2. Open `/schedule` (an interactive calendar: pick a day, work the cards, tick each finish line) and press **Generate my plan**; it runs in the background with a step counter and usually takes under a minute.
 3. Each day: mark the session done on the dashboard or schedule, log timed sets and errors on `/log`.
 4. Each Sunday: open `/coach`, press **Run weekly review**, read the verdict, and accept the proposed next week.
 
@@ -45,7 +45,7 @@ gre-study-tool/
 ├── app/          # FastAPI app: profile, entry, metrics, trophies, ai, coach, templates
 ├── examples/     # profile.example.md: a trimmed starter profile
 ├── tests/        # pytest suite (offline; AI is faked)
-├── specs/        # SDD specs 01-09
+├── specs/        # SDD specs 01-10
 └── notes/
 ```
 
@@ -62,3 +62,4 @@ uv run pytest      # offline test suite
 | `2026-12-16` | Implemented Specs 01-07: foundation and profile import, data entry, dashboard, trophies and XP, AI plan generation, schedule view, weekly AI coaching. |
 | `2026-12-16` | Spec 08: plan generation runs as a background job with live progress and on-page errors. |
 | `2026-12-16` | Spec 09: faster generation (code builds the calendar, parallel per-week calls) and a trimmed example profile. |
+| `2026-12-16` | Spec 10: interactive month calendar with a today card and modular action cards with done-when checklists. |

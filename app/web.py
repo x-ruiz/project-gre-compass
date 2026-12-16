@@ -41,23 +41,28 @@ def register(app: FastAPI) -> None:
             return "today"
         return "missed" if day["date"] < today and day.get("kind") != "rest" else "upcoming"
 
-    def schedule_ctx(error: str | None = None):
+    def schedule_ctx(error: str | None = None, selected: str | None = None):
         plan = plan_store.get_active(conn)
         done = metrics.completed_dates(conn)
         today = date.today().isoformat()
-        weeks = []
+        weeks, cal_days = [], {}
         for w in (plan or {}).get("weeks", []):
             weeks.append({**w, "days": [{**d, "status": day_status(d, done, today)} for d in w["days"]]})
+            for d in weeks[-1]["days"]:
+                cal_days[d["date"]] = {"kind": d["kind"], "minutes": d["minutes"], "status": d["status"],
+                                       "blocks": d.get("blocks", []), "theme": w.get("theme", ""), "check_band": w.get("check_band", "")}
+        cal = {"days": cal_days, "today": today, "selected": selected or "",
+               "milestones": {m["date"]: m["rule"] for m in (plan or {}).get("milestones", []) if isinstance(m, dict) and "date" in m}}
         job = dict(app.state.plan_job)
         job["elapsed"] = int(time.time() - job["started"]) if job["status"] == "running" else 0
         job["pct"] = round(100 * job["step"] / job["steps"]) if job["steps"] else 0
         if error is None and job["status"] == "error":
             error = job["error"]
-        return dict(plan=plan, weeks=weeks, error=error, job=job, has_key=bool(os.environ.get("ANTHROPIC_API_KEY")))
+        return dict(plan=plan, weeks=weeks, cal=cal, error=error, job=job, has_key=bool(os.environ.get("ANTHROPIC_API_KEY")))
 
     @app.get("/schedule", response_class=HTMLResponse)
-    def schedule(request: Request):
-        return render(request, "schedule.html", **schedule_ctx())
+    def schedule(request: Request, d: str | None = None):
+        return render(request, "schedule.html", **schedule_ctx(selected=d))
 
     app.state.plan_job = {"status": "idle", "chars": 0, "started": 0.0, "step": 0, "steps": 0, "error": None}
     app.state.run_inline = False  # tests run the job synchronously
@@ -120,14 +125,14 @@ def register(app: FastAPI) -> None:
                          " ON CONFLICT(date) DO UPDATE SET completed=1, planned_minutes=excluded.planned_minutes",
                          (d, day.get("minutes", 60), topic, day.get("minutes", 60)))
         after_write(app)
-        return RedirectResponse("/schedule", status_code=303)
+        return RedirectResponse(f"/schedule?d={d}", status_code=303)
 
     @app.post("/schedule/day/{d}/undo")
     def day_undo(d: str):
         _plan_day(d)
         with conn:
             conn.execute("DELETE FROM study_session WHERE date=?", (d,))
-        return RedirectResponse("/schedule", status_code=303)
+        return RedirectResponse(f"/schedule?d={d}", status_code=303)
 
     def coach_ctx(error: str | None = None):
         row, rep = coach.latest(conn)

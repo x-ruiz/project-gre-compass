@@ -1,16 +1,120 @@
-{% extends "base.html" %}{% from "_day.html" import day_card with context %}{% block title %}Schedule · GRE Tool{% endblock %}
+{% extends "base.html" %}{% block title %}Schedule · GRE Tool{% endblock %}
 {% block head %}{% if job.status == "running" %}<meta http-equiv="refresh" content="3">{% endif %}{% endblock %}
 {% block content %}
-<h1>Schedule</h1><p class="sub">Your week-by-week plan, generated from your profile.</p>
+<div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px">
+<div><h1>Schedule</h1><p class="sub" style="margin:0 0 14px">Pick a day. Do the cards. Tick the finish line.</p></div>
+{% if job.status != "running" %}<form method="post" action="/plan/generate"><button class="ghost" title="{{ 'Uses your Claude API key' if has_key else 'ANTHROPIC_API_KEY not set' }}">{{ 'Regenerate plan' if plan else 'Generate my plan' }}</button></form>{% endif %}
+</div>
 {% if error %}<div class="err">{{ error }}</div>{% endif %}
 {% if job.status == "running" %}<div class="card" style="margin-bottom:16px"><h2>Writing your plan…</h2>
-<div class="bar"><i style="width:{{ job.pct }}%"></i></div><p class="muted">Step {{ job.step }} of {{ job.steps or '…' }} · {{ job.elapsed }}s elapsed. This usually takes under a minute; the page updates itself.</p></div>
-{% else %}<div class="card" style="margin-bottom:16px"><form method="post" action="/plan/generate"><button>{{ 'Regenerate plan' if plan else 'Generate my plan' }}</button>
-<span class="muted"> Uses your Claude API key ({{ 'found' if has_key else 'ANTHROPIC_API_KEY not set' }}); takes a few minutes.</span></form></div>{% endif %}
-{% if plan %}{% if plan.assumptions %}<div class="card" style="margin-bottom:16px"><h2>Assumptions</h2><ul class="muted">{% for a in plan.assumptions %}<li>{{ a }}</li>{% endfor %}</ul></div>{% endif %}
-{% for w in weeks %}<div class="card" style="margin-bottom:12px"><h2>Week of {{ w.start }} · {{ w.theme }}</h2><p class="muted">Mini-check band: {{ w.check_band }}</p>
-{% for d in w.days %}{{ day_card(d) }}{% endfor %}</div>{% endfor %}
-{% if plan.milestones %}<div class="card"><h2>Milestones</h2><table>{% for m in plan.milestones %}<tr><td>{{ m.date }}</td><td>{{ m.rule }}</td></tr>{% endfor %}</table></div>{% endif %}
-{% if plan.contingency %}<div class="card" style="margin-top:12px"><h2>Retake contingency</h2><p class="muted">{{ plan.contingency }}</p></div>{% endif %}
-{% else %}<p class="muted">No plan yet. Generate one to fill in your schedule.</p>{% endif %}
+<div class="bar"><i style="width:{{ job.pct }}%"></i></div><p class="muted">Step {{ job.step }} of {{ job.steps or '…' }} · {{ job.elapsed }}s elapsed. Usually under a minute; this page updates itself.</p></div>{% endif %}
+
+{% if plan %}
+<div class="card hero" id="hero" hidden></div>
+<div class="sched">
+  <div class="card">
+    <div class="calhead"><button class="iconbtn" id="prev" aria-label="Previous month">‹</button><b id="monthname"></b><button class="iconbtn" id="next" aria-label="Next month">›</button></div>
+    <div class="dow"><span>Mon</span><span>Tue</span><span>Wed</span><span>Thu</span><span>Fri</span><span>Sat</span><span>Sun</span></div>
+    <div class="cgrid" id="grid"></div>
+    <div class="legend"><span>📘 Study</span><span>⏱ Mini-check</span><span>🧪 Practice test</span><span>🌤 Taper</span><span>🏁 Test day</span><span>🚩 Milestone</span></div>
+  </div>
+  <div class="card" id="panel" aria-live="polite"></div>
+</div>
+<details class="notes card"><summary>Plan notes: assumptions, milestones, retake plan</summary>
+{% if plan.assumptions %}<h2 style="margin-top:12px">Assumptions</h2><ul class="muted">{% for a in plan.assumptions %}<li>{{ a }}</li>{% endfor %}</ul>{% endif %}
+{% if plan.milestones %}<h2>Milestones</h2><table>{% for m in plan.milestones %}<tr><td>{{ m.date }}</td><td>{{ m.rule }}</td></tr>{% endfor %}</table>{% endif %}
+{% if plan.contingency %}<h2 style="margin-top:12px">Retake plan</h2><p class="muted">{{ plan.contingency }}</p>{% endif %}</details>
+<script type="application/json" id="plan-data">{{ cal|tojson }}</script>
+<script>
+(function(){
+var D=JSON.parse(document.getElementById('plan-data').textContent), days=D.days, dates=Object.keys(days).sort();
+var KIND={study:{l:'Study',i:'📘'},check:{l:'Mini-check',i:'⏱'},practice_test:{l:'Practice test',i:'🧪'},taper:{l:'Taper',i:'🌤'},rest:{l:'Test day',i:'🏁'}};
+var TOPIC=[['geometry','📐'],['algebra','🧮'],['number','🔢'],['word','📝'],['data','📊'],['arith','➕'],['quant','🎯'],['reading','📖'],['text','✍️'],['sentence','🔤'],['vocab','📚'],['review','🔁'],['full','🧪'],['test','🧪'],['pacing','⏱'],['check','⏱']];
+var MN=['January','February','March','April','May','June','July','August','September','October','November','December'];
+function h(tag,cls,text){var e=document.createElement(tag);if(cls)e.className=cls;if(text!=null)e.textContent=text;return e}
+function emoji(t){t=(t||'').toLowerCase();for(var i=0;i<TOPIC.length;i++)if(t.indexOf(TOPIC[i][0])>-1)return TOPIC[i][1];return '🎯'}
+function pick(d){return days[d]?d:null}
+var today=D.today, sel=pick(D.selected)||pick(today)||dates.find(function(x){return x>=today})||dates[0];
+var view=sel.slice(0,7), first=dates[0].slice(0,7), last=dates[dates.length-1].slice(0,7);
+function key(d,i){return 'gre:chk:'+d+':'+i}
+function get(k){try{return localStorage.getItem(k)==='1'}catch(e){return false}}
+function put(k,v){try{localStorage.setItem(k,v?'1':'0')}catch(e){}}
+function post(path){var f=document.createElement('form');f.method='post';f.action=path;document.body.appendChild(f);f.submit()}
+
+function renderCal(){
+  var y=+view.slice(0,4), m=+view.slice(5,7), g=document.getElementById('grid'); g.textContent='';
+  document.getElementById('monthname').textContent=MN[m-1]+' '+y;
+  document.getElementById('prev').disabled=view<=first; document.getElementById('next').disabled=view>=last;
+  var start=(new Date(y,m-1,1).getDay()+6)%7, n=new Date(y,m,0).getDate();
+  for(var i=0;i<start;i++)g.appendChild(h('div','cell blank'));
+  for(var d=1;d<=n;d++){
+    var iso=view+'-'+(d<10?'0':'')+d, info=days[iso];
+    var c=h('button','cell'+(info?' k-'+info.kind+' s-'+info.status:' off')+(iso===sel?' sel':'')+(iso===today?' today':''));
+    c.type='button'; c.appendChild(h('span','n',d));
+    if(info){c.appendChild(h('span','ico',KIND[info.kind].i));
+      var b=info.blocks[0]; if(b)c.appendChild(h('span','lbl',b.topic));
+      if(D.milestones[iso])c.appendChild(h('span','flag','🚩'));
+      c.title=KIND[info.kind].l+(D.milestones[iso]?' · '+D.milestones[iso]:'');
+      (function(x){c.onclick=function(){sel=x;view=x.slice(0,7);renderAll()}})(iso)}
+    g.appendChild(c)}
+}
+function renderHero(){
+  var e=document.getElementById('hero'), t=days[today]; if(!t){e.hidden=true;return}
+  e.hidden=false; e.textContent='';
+  e.appendChild(h('span','kbadge kb-'+t.kind,'Today · '+KIND[t.kind].l));
+  e.appendChild(h('span','big2',t.kind==='rest'?'Test day. You are ready.':t.minutes+' minutes'));
+  t.blocks.forEach(function(b){e.appendChild(h('span','chip',emoji(b.topic)+' '+b.topic))});
+  var sp=h('span');sp.style.flex='1';e.appendChild(sp);
+  if(t.status==='done')e.appendChild(h('span','good','✓ Done'));
+  var o=h('button',t.status==='done'?'ghost':'','Open today');o.onclick=function(){sel=today;view=today.slice(0,7);renderAll()};e.appendChild(o);
+}
+function renderPanel(){
+  var p=document.getElementById('panel'), info=days[sel]; p.textContent='';
+  var dt=new Date(sel+'T00:00:00');
+  var head=h('div','panelhead');head.appendChild(h('h2',null,dt.toLocaleDateString(undefined,{weekday:'long',month:'short',day:'numeric'})));
+  head.appendChild(h('span','kbadge kb-'+info.kind,KIND[info.kind].l));
+  if(info.minutes)head.appendChild(h('span','chip','⏳ '+info.minutes+' min'));
+  if(info.status==='done')head.appendChild(h('span','chip good','✓ done'));
+  if(info.status==='missed')head.appendChild(h('span','chip bad','missed'));
+  p.appendChild(head);
+  if(info.theme)p.appendChild(h('p','muted','Week: '+info.theme+(info.check_band?' · check band '+info.check_band:'')));
+  if(D.milestones[sel])p.appendChild(h('div','chip','🚩 '+D.milestones[sel]));
+  var total=info.blocks.length, ticks=0, boxes=[];
+  info.blocks.forEach(function(b,i){
+    var card=h('div','bcard'), top=h('div','top');
+    top.appendChild(h('span','em',emoji(b.topic)));top.appendChild(h('h3',null,b.topic));card.appendChild(top);
+    var chips=h('div','chips');
+    if(b.resource)chips.appendChild(h('span','chip','📘 '+b.resource));
+    if(b.count)chips.appendChild(h('span','chip','❓ '+b.count+' questions'));
+    chips.appendChild(h('span','chip',b.timed?'⏱ timed':'🧘 untimed'));card.appendChild(chips);
+    if(b.done_when){
+      var lab=h('label','done'), cb=document.createElement('input');cb.type='checkbox';cb.checked=get(key(sel,i));
+      var txt=h('div');txt.appendChild(h('b',null,'Done when'));txt.appendChild(h('span',null,b.done_when));
+      lab.appendChild(cb);lab.appendChild(txt);if(cb.checked)lab.classList.add('ok');
+      cb.onchange=function(){put(key(sel,i),cb.checked);lab.classList.toggle('ok',cb.checked);update()};
+      boxes.push(cb);card.appendChild(lab)}
+    p.appendChild(card)});
+  if(!total)p.appendChild(h('p','muted',info.kind==='rest'?'Rest, eat, trust the work.':'Nothing scheduled.'));
+  var act=h('div','actions'), prog=h('div','progress'), bar=h('div','bar'), fill=document.createElement('i');bar.appendChild(fill);prog.appendChild(bar);
+  var cap=h('span','muted');cap.style.fontSize='12px';prog.appendChild(cap);act.appendChild(prog);
+  var btn=null;
+  if(info.kind!=='rest' && sel<=today){
+    if(info.status==='done'){btn=h('button','ghost','Undo done');btn.onclick=function(){post('/schedule/day/'+sel+'/undo')}}
+    else{btn=h('button',null,'Mark day done');btn.onclick=function(){post('/schedule/day/'+sel+'/done')}}
+    act.appendChild(btn)}
+  p.appendChild(act);
+  function update(){var n=boxes.filter(function(x){return x.checked}).length;fill.style.width=(boxes.length?100*n/boxes.length:(info.status==='done'?100:0))+'%';
+    cap.textContent=boxes.length?n+' of '+boxes.length+' finish lines ticked':'';
+    if(btn&&info.status!=='done')btn.classList.toggle('pulse',boxes.length>0&&n===boxes.length)}
+  update();
+}
+function renderAll(){renderCal();renderHero();renderPanel()}
+document.getElementById('prev').onclick=function(){var y=+view.slice(0,4),m=+view.slice(5,7)-1;if(m<1){y--;m=12}view=y+'-'+(m<10?'0':'')+m;renderCal()};
+document.getElementById('next').onclick=function(){var y=+view.slice(0,4),m=+view.slice(5,7)+1;if(m>12){y++;m=1}view=y+'-'+(m<10?'0':'')+m;renderCal()};
+document.addEventListener('keydown',function(e){if(/INPUT|TEXTAREA|SELECT/.test(e.target.tagName))return;
+  var i=dates.indexOf(sel);if(e.key==='ArrowRight'&&i<dates.length-1)i++;else if(e.key==='ArrowLeft'&&i>0)i--;else return;sel=dates[i];view=sel.slice(0,7);renderAll()});
+renderAll();
+})();
+</script>
+{% else %}<div class="card"><p class="muted">No plan yet. Press <b>Generate my plan</b> and your calendar fills in.</p></div>{% endif %}
 {% endblock %}
