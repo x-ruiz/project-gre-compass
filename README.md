@@ -34,7 +34,7 @@ Everything else in the file (schedule, constraints, goals) is passed to the plan
 
 The app's coach reads the week's data (scores, topic accuracy, errors, pacing, streak) and returns what improved, what regressed, a verdict (on track for 163+, on track for 160–162, or consider the retake path), and a proposed next 7 days. Every change must cite a number, and nothing changes until you press **Accept**. The dashboard nags you for new numbers when no result has been logged in 5 days.
 
-To coach from a fresh Claude conversation instead, paste your profile and the `data/gre.db` summaries from the dashboard.
+The app owns the coaching loop, so a fresh Claude conversation is not needed; the stored profile, plan, and logs carry the context.
 
 ## Layout
 
