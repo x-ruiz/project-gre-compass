@@ -17,14 +17,17 @@ GUIDE_TOOL = {"name": "submit_guide", "description": "Submit root-cause entries 
                       "question_ref": S, "topic": {"type": "string", "enum": [*entry.TOPICS, ""]}, "what_happened": S, "deep_cause": S,
                       "pattern": S, "trigger": S, "rule": S},
                       "required": ["question_ref", "topic", "what_happened", "deep_cause", "pattern", "trigger", "rule"]}},
+                  "tips": {"type": "array", "description": "faster methods seen in the shown work; empty if no work is visible", "items": {"type": "object", "properties": {
+                      "question_ref": S, "topic": {"type": "string", "enum": [*entry.TOPICS, ""]}, "what_you_did": S, "faster_way": S,
+                      "seconds_saved": {"type": "integer"}}, "required": ["question_ref", "topic", "what_you_did", "faster_way", "seconds_saved"]}},
                   "lessons_found": {"type": "array", "items": S, "description": "lessons the learner wrote inside the documents, verbatim"},
                   "sheet": {"type": "object", "properties": {
                       "top_rules": {"type": "array", "items": S}, "before_each_question": {"type": "array", "items": S},
                       "by_pattern": {"type": "array", "items": {"type": "object", "properties": {
                           "pattern": S, "trigger": S, "rule": S, "example": S}, "required": ["pattern", "trigger", "rule", "example"]}},
-                      "formulas": {"type": "array", "items": S}, "pacing": {"type": "array", "items": S}},
-                      "required": ["top_rules", "before_each_question", "by_pattern", "formulas", "pacing"]}},
-                  "required": ["entries", "lessons_found", "sheet"]}}
+                      "faster_methods": {"type": "array", "items": S}, "formulas": {"type": "array", "items": S}, "pacing": {"type": "array", "items": S}},
+                      "required": ["top_rules", "before_each_question", "by_pattern", "faster_methods", "formulas", "pacing"]}},
+                  "required": ["entries", "tips", "lessons_found", "sheet"]}}
 
 
 class GuideError(Exception):
@@ -39,7 +42,7 @@ def skill_text() -> str:
 
 def system_prompt() -> str:
     return (skill_text() + "\n\nYou are running inside the study app. Analyze only questions the learner got wrong or guessed; use the supplied topic list; "
-            "reuse existing pattern names exactly when they fit. Return `entries` for the new analysis only, plus `lessons_found` (lessons written in the documents, verbatim) and the full rebuilt `sheet`.")
+            "reuse existing pattern names exactly when they fit. Return `entries` for the new analysis only, plus `tips` (faster methods with seconds saved, only from visible work), `lessons_found` (lessons written in the documents, verbatim) and the full rebuilt `sheet`.")
 
 
 def stored(conn: sqlite3.Connection) -> list[dict]:
@@ -66,7 +69,12 @@ def validate(out: dict) -> list[str]:
             v.append(f"entry {i}: pattern and rule are required")
         if e.get("topic") and e["topic"] not in entry.TOPICS:
             v.append(f"entry {i}: unknown topic")
+    for i, t in enumerate(out.get("tips", []), 1):
+        if not (t.get("faster_way") or "").strip() or not (t.get("what_you_did") or "").strip() or not 0 < int(t.get("seconds_saved") or 0) <= 300:
+            v.append(f"tip {i}: needs what_you_did, faster_way and seconds_saved between 1 and 300")
     sh = out["sheet"]
+    if len(sh.get("faster_methods", [])) > 6:
+        v.append("faster_methods has at most 6 items")
     if len(sh.get("top_rules", [])) > 8:
         v.append("top_rules has at most 8 items")
     if len(sh.get("before_each_question", [])) > 4:
@@ -78,7 +86,8 @@ def user_text(conn: sqlite3.Connection, lessons: str) -> str:
     ents = stored(conn)
     prior = [{"pattern": p, "count": n} for p, n in pattern_counts(ents).items()]
     keep = [{k: e[k] for k in ("kind", "question_ref", "topic", "deep_cause", "pattern", "rule", "lesson")} for e in ents[-60:]]
-    return ("EXISTING PATTERNS: " + json.dumps(prior) + "\nSTORED ENTRIES (for rebuilding the sheet): " + json.dumps(keep)
+    tips = [dict(r) for r in conn.execute("SELECT question_ref, topic, what_you_did, faster_way, seconds_saved FROM guide_tip ORDER BY id DESC LIMIT 40")]
+    return ("STORED TIPS: " + json.dumps(tips) + "\nEXISTING PATTERNS: " + json.dumps(prior) + "\nSTORED ENTRIES (for rebuilding the sheet): " + json.dumps(keep)
             + "\nALLOWED TOPICS: " + ", ".join(entry.TOPICS) + "\nLEARNER LESSONS (authoritative, verbatim):\n" + (lessons.strip() or "(none)")
             + f"\n\nToday is {date.today().isoformat()}.")
 
@@ -116,6 +125,9 @@ def analyze(conn: sqlite3.Connection, client, lessons: str, files: list[bytes]) 
         for e in out["entries"]:
             conn.execute("INSERT INTO guide_entry (created_at,kind,question_ref,topic,what_happened,deep_cause,pattern,trigger,rule) VALUES (?,?,?,?,?,?,?,?,?)",
                          (now, "mistake", e["question_ref"], e.get("topic") or None, e["what_happened"], e["deep_cause"], e["pattern"].strip().lower(), e["trigger"], e["rule"]))
+        for t in out.get("tips", []):
+            conn.execute("INSERT INTO guide_tip (created_at,question_ref,topic,what_you_did,faster_way,seconds_saved) VALUES (?,?,?,?,?,?)",
+                         (now, t["question_ref"], t.get("topic") or None, t["what_you_did"], t["faster_way"], int(t["seconds_saved"])))
         for line in (x.strip() for x in [*lessons.splitlines(), *out.get("lessons_found", [])]):
             if line:
                 conn.execute("INSERT INTO guide_entry (created_at,kind,lesson) VALUES (?,?,?)", (now, "lesson", line))
@@ -135,6 +147,15 @@ def latest_sheet(conn: sqlite3.Connection) -> dict | None:
     return {"created_at": row["created_at"], **sheet}
 
 
+def tips(conn: sqlite3.Connection) -> list[dict]:
+    return [dict(r) for r in conn.execute("SELECT * FROM guide_tip ORDER BY seconds_saved DESC, id DESC")]
+
+
+def delete_tip(conn: sqlite3.Connection, tip_id: int) -> None:
+    with conn:
+        conn.execute("DELETE FROM guide_tip WHERE id=?", (tip_id,))
+
+
 def delete_entry(conn: sqlite3.Connection, entry_id: int) -> None:
     with conn:
         conn.execute("DELETE FROM guide_entry WHERE id=?", (entry_id,))
@@ -147,6 +168,8 @@ def to_markdown(conn: sqlite3.Connection) -> str:
     out = [f"# GRE test-day sheet\n\n_Updated {s['created_at']}_\n", "## Top rules\n", *[f"{i}. {r}" for i, r in enumerate(s["top_rules"], 1)],
            "\n## Before every question\n", *[f"- [ ] {r}" for r in s["before_each_question"]], "\n## By pattern\n"]
     out += [f"- **{p['pattern']}** (x{p['count']}): when {p['trigger']}, {p['rule']} _({p['example']})_" for p in s["by_pattern"]]
+    if s.get("faster_methods"):
+        out += ["\n## Faster methods (timed test)\n", *[f"- {x}" for x in s["faster_methods"]]]
     lessons = [e["lesson"] for e in stored(conn) if e["kind"] == "lesson"]
     if lessons:
         out += ["\n## My lessons\n", *[f"- {x}" for x in lessons]]

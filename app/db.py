@@ -73,6 +73,7 @@ CREATE TABLE guide_entry (
 );
 CREATE TABLE guide_sheet (id INTEGER PRIMARY KEY AUTOINCREMENT, created_at TEXT NOT NULL, body TEXT NOT NULL);
 """),
+    (10, "CREATE TABLE guide_tip (id INTEGER PRIMARY KEY AUTOINCREMENT, created_at TEXT NOT NULL, question_ref TEXT, topic TEXT, what_you_did TEXT NOT NULL, faster_way TEXT NOT NULL, seconds_saved INTEGER NOT NULL DEFAULT 0);"),
 ]
 
 
@@ -119,7 +120,7 @@ def open_db(data_dir: Path) -> sqlite3.Connection:
     return conn
 
 
-LOG_TABLES = ["guide_sheet", "guide_entry", "topic_result", "error_entry", "section_result", "artifact", "result", "study_session", "trophy_unlock", "coach_report"]
+LOG_TABLES = ["guide_tip", "guide_sheet", "guide_entry", "topic_result", "error_entry", "section_result", "artifact", "result", "study_session", "trophy_unlock", "coach_report"]
 
 
 def backup(conn: sqlite3.Connection, data_dir: Path) -> Path:

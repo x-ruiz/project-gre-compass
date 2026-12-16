@@ -94,3 +94,24 @@ def test_missing_key(client, conn):  # TC-011
 def test_lessons_found_in_pdf(client, conn):  # TC-012
     run(client, FakeAI({**out(GOOD), "lessons_found": ["Plug in numbers first"]}), lessons="Read the unit")
     assert [r[0] for r in conn.execute("SELECT lesson FROM guide_entry WHERE kind='lesson' ORDER BY id")] == ["Read the unit", "Plug in numbers first"]
+
+
+TIP = {"question_ref": "OG Q7", "topic": "algebra", "what_you_did": "solved the equation fully", "faster_way": "plug in the answer choices", "seconds_saved": 45}
+
+
+def test_tips_stored_and_shown(client, conn):  # TC-001, TC-004, TC-005
+    sheet = {**SHEET, "faster_methods": ["Back-solve when choices are numbers"]}
+    run(client, FakeAI({"entries": [], "tips": [TIP], "lessons_found": [], "sheet": sheet}))
+    assert conn.execute("SELECT seconds_saved FROM guide_tip").fetchone()[0] == 45
+    page = client.get("/guide").text
+    assert "plug in the answer choices" in page and "Back-solve" in page and "Faster methods" in client.get("/guide.md").text
+    assert "tips" in guide.GUIDE_TOOL["input_schema"]["properties"] and "105 s" in guide.skill_text()
+
+
+def test_bad_tip_rejected_and_delete(client, conn):  # TC-002, TC-003
+    r = run(client, FakeAI({"entries": [], "tips": [{**TIP, "seconds_saved": 0}], "lessons_found": [], "sheet": SHEET}))
+    assert r.status_code == 502 and conn.execute("SELECT COUNT(*) FROM guide_tip").fetchone()[0] == 0
+    run(client, FakeAI({"entries": [], "tips": [TIP], "lessons_found": [], "sheet": SHEET}))
+    tid = conn.execute("SELECT id FROM guide_tip").fetchone()[0]
+    client.post(f"/guide/tip/{tid}/delete")
+    assert conn.execute("SELECT COUNT(*) FROM guide_tip").fetchone()[0] == 0

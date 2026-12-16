@@ -7,8 +7,14 @@
 <div class="card"><h2>Before every question</h2><ul>{% for r in sheet.before_each_question %}<li>☐ {{ r }}</li>{% endfor %}</ul>
 {% if sheet.pacing %}<h2>Pacing</h2><ul>{% for r in sheet.pacing %}<li>{{ r }}</li>{% endfor %}</ul>{% endif %}</div></div>
 <div class="card" style="margin-top:16px"><h2>By pattern</h2><table>{% for p in sheet.by_pattern %}<tr><td><b>{{ p.pattern }}</b> <span class="muted">×{{ p.count }}</span></td><td>When {{ p.trigger }}, {{ p.rule }}</td><td class="muted">{{ p.example }}</td></tr>{% endfor %}</table></div>
+{% if sheet.faster_methods %}<div class="card" style="margin-top:16px"><h2>⏱ Faster methods</h2><ul>{% for r in sheet.faster_methods %}<li>{{ r }}</li>{% endfor %}</ul></div>{% endif %}
 {% if sheet.formulas %}<div class="card" style="margin-top:16px"><h2>Formulas</h2><ul>{% for r in sheet.formulas %}<li>{{ r }}</li>{% endfor %}</ul></div>{% endif %}
 {% endif %}
+<div class="card entries" style="margin-top:16px"><h2>⏱ Efficiency tips</h2>
+{% if not tips %}<p class="muted">None yet. Tips appear when your scratch work is visible in the upload.</p>{% endif %}
+{% for t in tips %}<div class="bcard" style="margin-top:8px"><div class="top"><div style="flex:1"><h3>{{ t.question_ref }}{% if t.topic %} <span class="muted" style="font-size:12px">· {{ t.topic }}</span>{% endif %} <span class="chip good">~{{ t.seconds_saved }} s</span></h3>
+<p class="muted" style="margin:4px 0">You: {{ t.what_you_did }}</p><p style="margin:4px 0"><b>Faster:</b> {{ t.faster_way }}</p></div>
+<form method="post" action="/guide/tip/{{ t.id }}/delete"><button class="ghost" title="Delete">🗑</button></form></div></div>{% endfor %}</div>
 <div class="card entries" style="margin-top:16px"><h2>Entries</h2>
 {% if not entries %}<p class="muted">No entries yet.</p>{% endif %}
 {% for e in entries %}<div class="bcard" style="margin-top:8px"><div class="top"><div style="flex:1">

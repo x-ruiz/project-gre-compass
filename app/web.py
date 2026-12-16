@@ -224,12 +224,17 @@ def register(app: FastAPI) -> None:
     @app.get("/guide", response_class=HTMLResponse)
     def guide_page(request: Request):
         ents = guide.stored(conn)
-        return render(request, "guide.html", sheet=guide.latest_sheet(conn), entries=list(reversed(ents)))
+        return render(request, "guide.html", sheet=guide.latest_sheet(conn), entries=list(reversed(ents)), tips=guide.tips(conn))
 
     @app.get("/guide.md", response_class=PlainTextResponse)
     def guide_md():
         return PlainTextResponse(guide.to_markdown(conn), headers={"Content-Disposition": 'attachment; filename="gre-test-day-sheet.md"'},
                                  media_type="text/markdown")
+
+    @app.post("/guide/tip/{tid}/delete")
+    def guide_tip_delete(tid: int):
+        guide.delete_tip(conn, tid)
+        return RedirectResponse("/guide", status_code=303)
 
     @app.post("/guide/entry/{eid}/delete")
     def guide_delete(eid: int):
