@@ -64,13 +64,13 @@ OUTLINE_RULES = """You are a GRE coach outlining a prep plan. Do not write daily
 - Respect the learner's schedule constraints and disruptions (moves, on-call weeks) by lightening those weeks' themes.
 - Be realistic, not optimistic. Never invent or generate practice questions; plan only official or established material (ETS POWERPREP, ETS Official Guide, GregMat, Manhattan Prep).
 - Include assumptions, milestones with on-track rules (on track for 163+, 160-162, or consider the retake path), and a retake contingency outline.
-Submit by calling submit_outline."""
+Reply with the outline as JSON matching the schema."""
 
 WEEK_RULES = """You are a GRE coach writing one week of daily sessions. You get the week's dates with their kind and minutes; do not change them.
 - For every listed date return 1 or 2 blocks that fit the minutes: topic, a named official or established resource with chapter or section, question count, timed or not, and a short done_when.
 - check days: a timed mini-check on the week's focus topics with the target band in done_when. practice_test days: one block for a full official timed test. taper days: light review only.
 - Follow the week's focus topics, use pacing drills (finish with about 2 minutes to spare) where quant timing is weak, and never invent or generate practice questions.
-- Keep strings terse (under 15 words). Submit by calling submit_week."""
+- Keep strings terse (under 15 words). Reply with the days as JSON matching the schema."""
 
 
 def validate_outline(o: dict, starts: list[date], start: date, test: date) -> list[str]:
@@ -114,13 +114,13 @@ def _resolve_checks(o: dict, starts, start, test, practice: set[str]) -> set[str
     return checks
 
 
-def _ask(client, system, user, tool, on_progress, check):
+def _ask(client, system, user, tool, on_progress, check, effort="medium"):
     """One structured call with a single corrective retry."""
     violations: list[str] = []
     for _ in range(2):
         prompt = user if not violations else user + "\n\nFix these problems and resubmit in full:\n- " + "\n- ".join(violations[:15])
         try:
-            out = client.complete_json(system, prompt, tool, 12000, on_progress)
+            out = client.complete_json(system, prompt, tool, 12000, on_progress, effort=effort)
             violations = check(out)
         except ValueError as e:
             out, violations = {}, [f"output was not valid: {e}"]
@@ -148,7 +148,7 @@ def _week_days(client, profile_md, outline_summary, week, specs, on_progress):
                 v.append(f"{x['date']}: needs at least one block")
             v += ai.validate_day({"date": x["date"], "kind": k, "minutes": m, "blocks": x.get("blocks", [])}, date.max)
         return v
-    out = _ask(client, WEEK_RULES, user, WEEK_TOOL, on_progress, check)
+    out = _ask(client, WEEK_RULES, user, WEEK_TOOL, on_progress, check, effort="low")  # blocks need little reasoning; low is faster
     return {x["date"]: x["blocks"] for x in out["days"]}
 
 

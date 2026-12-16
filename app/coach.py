@@ -18,7 +18,7 @@ REPORT_TOOL = {"name": "submit_report", "description": "Submit the weekly coachi
                    "required": ["improved", "regressed", "changes", "verdict", "ask", "next_days"]}}
 
 SYSTEM = """You are a candid GRE coach reviewing one week of a learner's data. Every claim must cite a number from the snapshot.
-Submit by calling the submit_report tool. `next_days` must be exactly the requested dates.
+Reply with the report as JSON matching the schema. `next_days` must be exactly the requested dates.
 Rules: weekday study/check days are exactly 60 minutes; practice tests only on weekends; use official or established resources only; never invent practice questions; be realistic, not optimistic."""
 
 

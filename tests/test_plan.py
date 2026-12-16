@@ -172,38 +172,65 @@ def test_truncated_reply_surfaces_clear_error(pc):
     assert "cut off" in pc.get("/schedule").text
 
 
-def test_claude_client_reads_tool_input_and_reports_progress():
+def _client(stream_factory, capture=None):
     from types import SimpleNamespace as NS
     from app import ai
 
+    def stream(**kw):
+        if capture is not None:
+            capture.update(kw)
+        return stream_factory()
+    c = ai.ClaudeClient.__new__(ai.ClaudeClient)
+    c._c = NS(messages=NS(stream=stream))
+    return c
+
+
+def _stream(chunks, stop="end_turn"):
+    from types import SimpleNamespace as NS
+
     class Stream:
+        text_stream = chunks
         def __enter__(self): return self
         def __exit__(self, *a): return False
-        def __iter__(self):
-            for part in ('{"a":', '1}'):
-                yield NS(type="content_block_delta", delta=NS(type="input_json_delta", partial_json=part))
-        def get_final_message(self):
-            return NS(stop_reason="tool_use", content=[NS(type="tool_use", input={"a": 1})])
+        def get_final_message(self): return NS(stop_reason=stop, content=[])
+    return Stream
 
-    c = ai.ClaudeClient.__new__(ai.ClaudeClient)
-    seen = []
-    kw = {}
-    c._c = NS(messages=NS(stream=lambda **k: (kw.update(k), Stream())[1]))
-    assert c.complete_json("s", "u", __import__('app.planner', fromlist=['x']).OUTLINE_TOOL, on_progress=seen.append) == {"a": 1}
-    assert seen == [5, 7] and kw["tool_choice"] == {"type": "tool", "name": "submit_outline"}
+
+def test_claude_client_uses_structured_output_not_forced_tool():
+    from app import ai, planner
+    seen, kw = [], {}
+    c = _client(lambda: _stream(['{"a":', '1}'])(), kw)
+    assert c.complete_json("s", "u", planner.OUTLINE_TOOL, on_progress=seen.append) == {"a": 1}
+    assert seen == [5, 7] and "tool_choice" not in kw and "tools" not in kw and kw["output_config"]["effort"] == "medium"
+    fmt = kw["output_config"]["format"]
+    assert fmt["type"] == "json_schema" and fmt["schema"]["additionalProperties"] is False
+
+
+def test_strict_schema_closes_every_object():
+    from app import ai, planner
+    def objects(n):
+        if isinstance(n, dict):
+            if n.get("type") == "object":
+                assert n.get("additionalProperties") is False
+            for v in n.values():
+                objects(v)
+        elif isinstance(n, list):
+            for v in n:
+                objects(v)
+    for tool in (planner.OUTLINE_TOOL, planner.WEEK_TOOL):
+        objects(ai.strict_schema(tool["input_schema"]))
 
 
 def test_claude_client_max_tokens_is_an_error():
-    from types import SimpleNamespace as NS
-    from app import ai
-
-    class Stream:
-        def __enter__(self): return self
-        def __exit__(self, *a): return False
-        def __iter__(self): return iter(())
-        def get_final_message(self): return NS(stop_reason="max_tokens", content=[])
-
-    c = ai.ClaudeClient.__new__(ai.ClaudeClient)
-    c._c = NS(messages=NS(stream=lambda **k: Stream()))
+    from app import ai, planner
+    c = _client(lambda: _stream(['{"a":'], stop="max_tokens")())
     with pytest.raises(ai.AIError, match="cut off"):
-        c.complete_json("s", "u", __import__('app.planner', fromlist=['x']).OUTLINE_TOOL)
+        c.complete_json("s", "u", planner.OUTLINE_TOOL)
+
+
+def test_claude_client_refusal_and_bad_json_are_errors():
+    from app import ai, planner
+    with pytest.raises(ai.AIError, match="declined"):
+        _client(lambda: _stream([], stop="refusal")()).complete_json("s", "u", planner.OUTLINE_TOOL)
+    with pytest.raises(ai.AIError, match="malformed"):
+        _client(lambda: _stream(["{nope"])()).complete_json("s", "u", planner.OUTLINE_TOOL)

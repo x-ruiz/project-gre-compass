@@ -32,7 +32,7 @@ class FakeAI:
         self.responses = list(responses)
         self.calls = []
 
-    def complete_json(self, system, user, tool, max_tokens=0, on_progress=None):
+    def complete_json(self, system, user, tool, max_tokens=0, on_progress=None, effort=None):
         self.calls.append((system, user))
         if on_progress:
             on_progress(1234)
@@ -53,7 +53,7 @@ class PlanFake:
         self.outline_patch, self.week_patch = outline_patch, week_patch
         self.week_calls = 0
 
-    def complete_json(self, system, user, tool, max_tokens=0, on_progress=None):
+    def complete_json(self, system, user, tool, max_tokens=0, on_progress=None, effort=None):
         import re
         self.calls.append((tool["name"], system, user))
         if on_progress:

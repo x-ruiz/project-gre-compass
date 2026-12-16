@@ -32,28 +32,44 @@ class ClaudeClient:
         import anthropic
         self._c = anthropic.Anthropic(api_key=api_key)
 
-    def complete_json(self, system: str, user: str, tool: dict, max_tokens: int = 24000, on_progress=None) -> dict:
-        """Force a tool call so the API returns structured input (never hand-parsed text)."""
-        n = 0
+    def complete_json(self, system: str, user: str, tool: dict, max_tokens: int = 24000, on_progress=None, effort: str = "medium") -> dict:
+        """Structured output: the API constrains the reply to the schema (forced tool_choice is rejected on this model)."""
+        parts: list[str] = []
+        size = 0
         try:
-            with self._c.messages.stream(model=config.ai_model(), max_tokens=max_tokens, system=system,
-                                         messages=[{"role": "user", "content": user}], tools=[tool],
-                                         tool_choice={"type": "tool", "name": tool["name"]}) as stream:
-                for ev in stream:
-                    delta = getattr(ev, "delta", None)
-                    if getattr(ev, "type", "") == "content_block_delta" and getattr(delta, "type", "") == "input_json_delta":
-                        n += len(delta.partial_json)
-                        if on_progress:
-                            on_progress(n)
+            with self._c.messages.stream(
+                model=config.ai_model(), max_tokens=max_tokens, system=system,
+                messages=[{"role": "user", "content": user}],
+                output_config={"effort": effort, "format": {"type": "json_schema", "schema": strict_schema(tool["input_schema"])}},
+            ) as stream:
+                for chunk in stream.text_stream:
+                    parts.append(chunk)
+                    size += len(chunk)
+                    if on_progress:
+                        on_progress(size)
                 msg = stream.get_final_message()
         except Exception as e:  # network, auth, rate limit
             raise AIError(f"{type(e).__name__}: {e}") from e
         if msg.stop_reason == "max_tokens":
             raise AIError("the reply hit the output token limit and was cut off; try again")
-        for blk in msg.content:
-            if getattr(blk, "type", "") == "tool_use":
-                return blk.input
-        raise AIError("the model did not return the requested structured output")
+        if msg.stop_reason == "refusal":
+            raise AIError("the model declined this request")
+        try:
+            return json.loads("".join(parts))
+        except ValueError as e:
+            raise AIError(f"the model returned malformed JSON despite the schema: {e}") from e
+
+
+def strict_schema(node):
+    """Structured outputs require additionalProperties:false on every object."""
+    if isinstance(node, dict):
+        out = {k: strict_schema(v) for k, v in node.items()}
+        if out.get("type") == "object":
+            out["additionalProperties"] = False
+        return out
+    if isinstance(node, list):
+        return [strict_schema(x) for x in node]
+    return node
 
 
 def default_client() -> ClaudeClient:

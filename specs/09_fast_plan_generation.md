@@ -8,7 +8,7 @@
 | **Archetype / Tier** | HTTP Service (local) · Mini-Spec (`5–10 TCs`) |
 | **Footprint (est.)** | ~6 files · ~350 changed lines (budget: ≤ 15 files, ≤ 800 lines) |
 | **Depends On** | `05`, `08` |
-| **Supersedes** | `05 §3`, `08 §4.2` |
+| **Supersedes** | `05 §3`, `08 §3`, `08 §4.2` |
 
 ---
 
@@ -38,7 +38,7 @@ flowchart LR
 - **Same stored plan:** The plan schema from Spec 05 is unchanged, so schedule, dashboard, and coaching are untouched.
 
 ### Done Looks Like
-- A plan generates in a few short calls and validates (`TC-001`–`TC-006`).
+- A plan generates in a few short calls and validates (`TC-001`–`TC-007`).
 
 ---
 
@@ -64,6 +64,7 @@ flowchart LR
 | `REQ-03` | Fill each week with blocks in parallel | Cut wall-clock time | Bounded worker pool, one call per week, outline passed as context |
 | `REQ-04` | Validate each stage with one retry | Catch bad output cheaply | Outline and week checks; violations fed back once |
 | `REQ-05` | Report progress as steps | Honest progress under parallelism | Job state exposes step and steps |
+| `REQ-07` | Use structured JSON output, never forced tool choice | The model rejects forced `tool_choice` | `output_config.format` json_schema on every call; effort medium for the outline and low for weeks |
 | `REQ-06` | Ship a trimmed example profile | Fewer input tokens and a clear format | `examples/profile.example.md`, kept parseable by a test |
 
 ---
@@ -112,3 +113,4 @@ flowchart LR
 | `TC-004` (`REQ-04`) | Outline without practice dates | One retry, then job error; nothing stored |
 | `TC-005` (`REQ-04`) | A week block with no resource | Retried once, then accepted |
 | `TC-006` (`REQ-06`) | Import the example profile | Parses and seeds the baseline |
+| `TC-007` (`REQ-07`) | Inspect the request sent | `output_config.format` carries a closed schema; no `tool_choice` or `tools` |
