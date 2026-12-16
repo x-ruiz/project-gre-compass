@@ -76,4 +76,4 @@ def test_days_remaining(seeded):  # TC-008
 
 def test_fresh_dashboard_renders(seeded):  # TC-009
     r = seeded.get("/")
-    assert r.status_code == 200 and "Am I improving?" in r.text and "No topic data yet" in r.text
+    assert r.status_code == 200 and "Dashboard" in r.text and "No topic data yet" in r.text

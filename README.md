@@ -45,7 +45,7 @@ gre-study-tool/
 ├── app/          # FastAPI app: profile, entry, metrics, trophies, ai, coach, templates
 ├── examples/     # profile.example.md: a trimmed starter profile
 ├── tests/        # pytest suite (offline; AI is faked)
-├── specs/        # SDD specs 01-19
+├── specs/        # SDD specs 01-22
 └── notes/
 ```
 

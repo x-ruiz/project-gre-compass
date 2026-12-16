@@ -69,3 +69,27 @@ def line_svg(values: list[float | None], label: str, color: str = "#4ade80") -> 
         out.append(f'<circle cx="{x(i):.1f}" cy="{y(v):.1f}" r="4.5" fill="{color}"><title>{v}</title></circle>')
     out.append(f'<text x="4" y="{y(mx)+4:.1f}">{mx:g}</text><text x="4" y="{H-PAD+4}">0</text></svg>')
     return Markup("".join(out))
+
+
+CAUSE_COLORS = {"concept_gap": "#a855f7", "method_choice": "#38bdf8", "misread": "#fbbf24", "slip": "#fb923c",
+                "time_pressure": "#f87171", "trap": "#34d399", "unclear": "#71717a"}
+
+
+def cause_bars_svg(weeks: list[dict]) -> Markup:
+    """Misses per week, stacked by cause (Spec 21)."""
+    if not weeks:
+        return Markup("")
+    mx = max(w["total"] for w in weeks) or 1
+    bw = min(46, (W - 2 * PAD) / len(weeks) - 8)
+    out = [f'<svg viewBox="0 0 {W} {H}" width="100%" role="img" aria-label="Misses per week by cause">']
+    for i, w in enumerate(weeks):
+        x0 = PAD + i * (bw + 8)
+        yb = H - PAD
+        for k, c in CAUSE_COLORS.items():
+            h = (H - 2 * PAD) * w.get(k, 0) / mx
+            if h:
+                yb -= h
+                out.append(f'<rect x="{x0:.1f}" y="{yb:.1f}" width="{bw:.1f}" height="{h:.1f}" fill="{c}"><title>{k.replace("_", " ")}: {w[k]}</title></rect>')
+        out.append(f'<text x="{x0:.1f}" y="{H-12}">{w["week"][5:]}</text><text x="{x0:.1f}" y="{yb-4:.1f}">{w["total"]}</text>')
+    out.append("</svg>")
+    return Markup("".join(out))

@@ -1,3 +1,4 @@
+import json
 from datetime import date
 from pathlib import Path
 
@@ -6,7 +7,7 @@ from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, Redirect
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 
-from . import ai, config, db, entry, profile as prof, smart, trophies, usage
+from . import ai, config, db, entry, profile as prof, smart, trophies, upload, usage
 
 HERE = Path(__file__).parent
 
@@ -59,7 +60,7 @@ def create_app(data_dir: Path | None = None) -> FastAPI:
     def log_ctx(**extra):
         latest = conn.execute("SELECT id, date, type FROM result ORDER BY date DESC, id DESC LIMIT 12").fetchall()
         base = dict(topics=entry.TOPICS, rows=entry.SECTION_ROWS, types=entry.TYPES, recent=latest, feed=entry.recent_work(conn),
-                    errors={}, prefill={}, ok=None, draft=None, err_text=None)
+                    errors={}, prefill={}, ok=None, draft=None, err_text=None, causes=entry.CAUSES)
         base.update(extra)
         return base
 
@@ -136,20 +137,24 @@ def create_app(data_dir: Path | None = None) -> FastAPI:
             return render(request, "log.html", status=422, **log_ctx(errors=e.errors))
         return RedirectResponse("/log?ok=Entry+deleted", status_code=303)
 
+    def _draft(aid: int, out: dict) -> dict:
+        return {"id": aid, "sets": out["sets"], "insights": out.get("insights", []), "tips": out.get("tips", []),
+                "lessons": [*out.get("lessons_typed", []), *out.get("lessons_found", [])]}
+
     @app.post("/log/smart", response_class=HTMLResponse)
     async def log_smart(request: Request):
         form = await request.form()
         files = [await f.read(smart.MAX_PDF_BYTES + 1) for f in form.getlist("files") if getattr(f, "filename", "")]
         try:
             client = app.state.ai_client()
-            aid, out = smart.create_draft(conn, app.state.data_dir, client, str(form.get("text") or ""), files)
+            aid, out = upload.create_draft(conn, app.state.data_dir, client, str(form.get("text") or ""), str(form.get("lessons") or ""), files)
         except ai.MissingKey as e:
             return render(request, "log.html", status=503, **log_ctx(errors={"smart import": str(e)}))
         except smart.SmartError as e:
             return render(request, "log.html", status=e.status, **log_ctx(errors={"smart import": e.message}))
         except (ai.AIError, ai.PlanInvalid) as e:
             return render(request, "log.html", status=502, **log_ctx(errors={"smart import": f"the AI request failed, nothing was saved: {e}"}))
-        return render(request, "log.html", **log_ctx(draft={"id": aid, "sets": out["sets"], "insights": out.get("insights", [])}))
+        return render(request, "log.html", **log_ctx(draft=_draft(aid, out)))
 
     @app.post("/log/smart/save", response_class=HTMLResponse)
     async def log_smart_save(request: Request):
@@ -161,20 +166,33 @@ def create_app(data_dir: Path | None = None) -> FastAPI:
         if conn.execute("SELECT 1 FROM artifact WHERE id=?", (aid,)).fetchone() is None:
             raise HTTPException(404, "unknown draft")
         n = int(form.get("n_sets", 0) or 0)
-        cleans, errs = [], {}
+        cleans, errs, all_misses = [], {}, []
         for i in range(n):
             if not form.get(f"s{i}_keep"):
                 continue
             try:
-                cleans.append(smart.build_clean(form, i))
+                c = smart.build_clean(form, i)
+                ms = upload.misses_from_form(form, i)
+                c["errors"] = [*c["errors"], *[(m["topic"], entry.CAUSES[m["cause"]][1], m["cause"]) for m in ms]]
+                cleans.append(c)
+                all_misses.append(ms)
             except entry.EntryError as e:
                 errs.update({f"set {i + 1} {k}": v for k, v in e.errors.items()})
         if errs or not cleans:
-            sets = [{k: form.get(f"s{i}_{k}", "") for k in ("source", "date", "section", "kind", "total", "correct", "unanswered", "minutes", "topics", "errors")}
-                    for i in range(n)]
+            sets = [{**{k: form.get(f"s{i}_{k}", "") for k in ("source", "date", "section", "kind", "total", "correct", "unanswered", "minutes", "topics", "errors")},
+                     "misses": [{k2: form.get(f"s{i}_m{j}_{k}", "") for k2, k in (("question_ref", "ref"), ("topic", "topic"), ("cause", "cause"), ("what_happened", "what"),
+                                ("deep_cause", "deep"), ("pattern", "pattern"), ("trigger", "trigger"), ("rule", "rule"))}
+                                for j in range(int(form.get(f"s{i}_nm", 0) or 0))]} for i in range(n)]
             return render(request, "log.html", status=422, **log_ctx(errors=errs or {"save": "keep at least one set"},
                           draft={"id": aid, "sets": sets, "insights": [x for x in (form.get("insights") or "").splitlines() if x.strip()], "raw": True}))
         rids = [entry.save_result(conn, c) for c in cleans]
+        for rid, ms in zip(rids, all_misses):
+            upload.save_guide(conn, rid, ms)
+        row = conn.execute("SELECT extracted FROM artifact WHERE id=?", (aid,)).fetchone()
+        try:
+            upload.save_extras(conn, rids[0], json.loads(row["extracted"] or "{}"))
+        except (ValueError, KeyError, TypeError):
+            pass  # an older-shaped draft has no extras
         smart.link_artifact(conn, aid, rids, [x.strip() for x in (form.get("insights") or "").splitlines() if x.strip()])
         _after_write(app)
         return RedirectResponse(f"/log?ok={len(rids)}+set(s)+imported", status_code=303)

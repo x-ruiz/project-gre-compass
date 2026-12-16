@@ -17,6 +17,15 @@
 <div><label>Kind</label><select name="s{{ i }}_kind">{{ opts(types, s.kind) }}</select></div></div>
 <div class="row"><div><label>Questions</label><input name="s{{ i }}_total" value="{{ s.total }}"></div><div><label>Correct</label><input name="s{{ i }}_correct" value="{{ s.correct }}"></div>
 <div><label>Blank</label><input name="s{{ i }}_unanswered" value="{{ s.unanswered }}"></div><div><label>Minutes</label><input name="s{{ i }}_minutes" value="{{ s.minutes if s.minutes else '' }}"></div></div>
+{% if s.misses %}<label>Why each miss happened</label>
+<input type="hidden" name="s{{ i }}_nm" value="{{ s.misses|length }}">
+{% for m in s.misses %}{% set j = loop.index0 %}<div class="bcard" style="margin:6px 0"><label class="done" style="border-style:solid"><input type="checkbox" name="s{{ i }}_m{{ j }}_keep" value="1" checked><div><b>{{ m.question_ref }}</b><span>Keep this miss</span></div></label>
+<div class="row"><div><label>Topic</label><select name="s{{ i }}_m{{ j }}_topic">{{ opts(topics, m.topic) }}</select></div>
+<div style="grid-column:span 3"><label>Cause</label><select name="s{{ i }}_m{{ j }}_cause">{% for k, v in causes.items() %}<option value="{{ k }}" {{ 'selected' if m.cause==k }}>{{ v[0] }}</option>{% endfor %}</select></div></div>
+<input type="hidden" name="s{{ i }}_m{{ j }}_ref" value="{{ m.question_ref }}">
+<label>What happened</label><input name="s{{ i }}_m{{ j }}_what" value="{{ m.what_happened }}"><label>Deep reason</label><input name="s{{ i }}_m{{ j }}_deep" value="{{ m.deep_cause }}">
+<label>Rule for next time</label><input name="s{{ i }}_m{{ j }}_rule" value="{{ m.rule }}">
+<input type="hidden" name="s{{ i }}_m{{ j }}_pattern" value="{{ m.pattern }}"><input type="hidden" name="s{{ i }}_m{{ j }}_trigger" value="{{ m.trigger }}"></div>{% endfor %}{% endif %}
 <div class="grid g2"><div><label>By topic (one per line: geometry 4/6; leave blank if unknown)</label>
 <textarea name="s{{ i }}_topics">{% if s.topics is string %}{{ s.topics }}{% else %}{% for t in s.topics %}{{ t.topic }} {{ t.correct }}/{{ t.total }}
 {% endfor %}{% endif %}</textarea></div>
@@ -24,6 +33,9 @@
 <textarea name="s{{ i }}_errors">{% if s.errors is string %}{{ s.errors }}{% else %}{% set ns = namespace(d={}) %}{% for e in s.errors %}{% set k = e.topic ~ '|' ~ e.error_type %}{% if ns.d.update({k: (ns.d.get(k, 0) + 1)}) %}{% endif %}{% endfor %}{% for k, n in ns.d.items() %}{{ n }} {{ k.split('|')[0] }} {{ {'content_gap':'content','careless':'careless','time_out':'time'}[k.split('|')[1]] }}
 {% endfor %}{% endif %}</textarea></div></div></div>
 {% endfor %}
+{% if draft.tips or draft.lessons %}<div class="card" style="margin:10px 0"><h2>Also found</h2>
+{% for t in draft.tips %}<p>⏱ <b>{{ t.question_ref }}</b>: {{ t.faster_way }} <span class="muted">(~{{ t.seconds_saved }} s)</span></p>{% endfor %}
+{% for l in draft.lessons %}<p>💡 {{ l }}</p>{% endfor %}<p class="muted">Saved to your study guide with the sets. Delete anything later on the Guide page.</p></div>{% endif %}
 <label>Insights for your coach (one per line)</label><textarea name="insights">{% for x in draft.insights %}{{ x }}
 {% endfor %}</textarea>
 <div class="actions"><button>Save sets</button></div></form>
@@ -49,12 +61,13 @@
 <div><label>Ran out of time</label><input name="miss_time" inputmode="numeric" value="{{ sp.miss_time or '' }}"></div></div>
 <p><button>Save set</button></p></form></div>
 
-<div class="card" style="margin-bottom:16px"><h2>📸 Smart import</h2>
-<p class="muted">Upload screenshots or one PDF (up to 30 pages) of graded sets and/or paste notes or a score table. The questions themselves aren't needed. The AI reads them, you review, then it saves with the original kept.</p>
-<form method="post" action="/log/smart" enctype="multipart/form-data" onsubmit="var b=this.querySelector('button');b.disabled=true;b.textContent='Reading… up to a minute';">
+<div class="card" style="margin-bottom:16px"><h2>📸 Upload a set</h2>
+<p class="muted">One upload does everything: scores and topics, why each miss happened, faster methods, your lessons, and the study guide. Send screenshots or a PDF (up to 30 pages) of graded sets, tests or any questions. You review it, then it saves with the originals kept.</p>
+<form method="post" action="/log/smart" enctype="multipart/form-data" onsubmit="var b=this.querySelector('button');b.disabled=true;b.textContent='Reading… about a minute';">
 <input type="file" name="files" accept="image/png,image/jpeg,image/webp,image/gif,application/pdf" multiple>
 <label>Notes or pasted text (optional)</label><textarea name="text" placeholder="e.g. Did 15 geometry from the OG, got 11, two careless slips, ran out of time on the last 3"></textarea>
-<p><button>Read it</button></p></form></div>
+<label>My lessons from this set (one per line, optional)</label><textarea name="lessons" placeholder="e.g. Plug in numbers before doing algebra on comparison questions"></textarea>
+<p><button>Analyze and review</button></p></form></div>
 
 <details class="notes card" style="margin-bottom:16px"><summary>Full test, mini-check, or timed section</summary>
 <form method="post" action="/log/result">

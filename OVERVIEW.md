@@ -64,6 +64,9 @@ The generator is instructed to schedule official or established prep material (E
 | 17 | Topic classification: classify every question, never a catch-all topic, earlier analysis as context | Implemented |
 | 18 | Study guide: skill-driven root-cause analysis of missed questions from PDFs plus your lessons, ongoing test-day sheet | Implemented |
 | 19 | Efficiency tips: faster methods from shown work, ranked by seconds saved on a timed test | Implemented |
+| 20 | Unified upload: one analysis logs sets, topics, per-miss causes, tips, lessons and the guide | Implemented |
+| 21 | Mistake causes and strengths: why I miss, what is going well | Implemented |
+| 22 | Dashboard redesign; scores only from entered scaled scores | Implemented |
 
 ## Metrics the App Tracks
 

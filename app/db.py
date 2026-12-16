@@ -74,6 +74,11 @@ CREATE TABLE guide_entry (
 CREATE TABLE guide_sheet (id INTEGER PRIMARY KEY AUTOINCREMENT, created_at TEXT NOT NULL, body TEXT NOT NULL);
 """),
     (10, "CREATE TABLE guide_tip (id INTEGER PRIMARY KEY AUTOINCREMENT, created_at TEXT NOT NULL, question_ref TEXT, topic TEXT, what_you_did TEXT NOT NULL, faster_way TEXT NOT NULL, seconds_saved INTEGER NOT NULL DEFAULT 0);"),
+    (11, """
+ALTER TABLE error_entry ADD COLUMN cause TEXT;
+ALTER TABLE guide_entry ADD COLUMN result_id INTEGER;
+ALTER TABLE guide_tip ADD COLUMN result_id INTEGER;
+"""),
 ]
 
 

@@ -17,6 +17,12 @@ ERROR_TYPES = {"content": "content_gap", "careless": "careless", "time": "time_o
 SECTION_ROWS = [("quant", 1), ("quant", 2), ("verbal", 1), ("verbal", 2)]
 
 
+CAUSES = {"concept_gap": ("Didn't know how", "content_gap"), "method_choice": ("Slow or wrong method", "content_gap"),
+          "misread": ("Misread the question", "careless"), "slip": ("Calculation slip", "careless"),
+          "time_pressure": ("Out of time", "time_out"), "trap": ("Fell for a trap answer", "content_gap"), "unclear": ("Unclear", "content_gap")}
+LEGACY_CAUSE = {"content_gap": "concept_gap", "careless": "slip", "time_out": "time_pressure"}
+
+
 class EntryError(Exception):
     def __init__(self, errors: dict[str, str]):
         super().__init__(", ".join(f"{k}: {v}" for k, v in errors.items()))
@@ -113,9 +119,9 @@ def save_result(conn: sqlite3.Connection, clean: dict) -> int:
         for t in clean.get("topic_results", []):
             conn.execute("INSERT INTO topic_result (result_id,topic,correct,total) VALUES (?,?,?,?)",
                          (rid, t["topic"], t["correct"], t["total"]))
-        for topic, etype in clean.get("errors", []):
-            conn.execute("INSERT INTO error_entry (result_id,date,topic,error_type) VALUES (?,?,?,?)",
-                         (rid, clean["date"], topic, etype))
+        for e in clean.get("errors", []):  # (topic, error_type) or (topic, error_type, cause)
+            conn.execute("INSERT INTO error_entry (result_id,date,topic,error_type,cause) VALUES (?,?,?,?,?)",
+                         (rid, clean["date"], e[0], e[1], e[2] if len(e) > 2 else None))
     return rid
 
 
@@ -160,7 +166,8 @@ def delete_result(conn: sqlite3.Connection, rid: int) -> None:
     if row["source"] == "seed":
         raise EntryError({"result": "the baseline cannot be deleted"})
     with conn:
-        conn.execute("DELETE FROM error_entry WHERE result_id=?", (rid,))
+        for t in ("error_entry", "guide_entry", "guide_tip"):
+            conn.execute(f"DELETE FROM {t} WHERE result_id=?", (rid,))
         conn.execute("DELETE FROM result WHERE id=?", (rid,))  # sections and topic rows cascade
 
 

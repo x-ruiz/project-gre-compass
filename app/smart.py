@@ -100,7 +100,8 @@ def extract(client, text: str, images: list[tuple[str, str]], context: str = "")
     return out
 
 
-def create_draft(conn: sqlite3.Connection, data_dir: Path, client, text: str, files: list[bytes]) -> tuple[int, dict]:
+def read_files(files: list[bytes]) -> tuple[list[tuple[str, str]], list[tuple[bytes, str]]]:
+    """Validate uploads (Spec 15/16 limits) -> model images and files to keep."""
     if len(files) > MAX_FILES:
         raise SmartError(f"at most {MAX_FILES} files per import")
     images, saved = [], []
@@ -117,9 +118,10 @@ def create_draft(conn: sqlite3.Connection, data_dir: Path, client, text: str, fi
             raise SmartError("each image must be 5 MB or smaller")
         images.append((kind[0], base64.b64encode(raw).decode()))
         saved.append((raw, kind[1]))
-    if not images and not text.strip():
-        raise SmartError("add a screenshot or paste some notes")
-    out = extract(client, text, images, context_text(conn))  # nothing is stored if extraction fails
+    return images, saved
+
+
+def store_draft(conn: sqlite3.Connection, data_dir: Path, out: dict, text: str, saved: list[tuple[bytes, str]]) -> int:
     up = Path(data_dir) / "uploads"
     up.mkdir(parents=True, exist_ok=True)
     names = []
@@ -131,7 +133,15 @@ def create_draft(conn: sqlite3.Connection, data_dir: Path, client, text: str, fi
         cur = conn.execute("INSERT INTO artifact (created_at, kind, path, raw_text, extracted, insights) VALUES (?,?,?,?,?,?)",
                            (datetime.now().isoformat(timespec="seconds"), "screenshot" if names else "text", "\n".join(names) or None,
                             text.strip() or None, json.dumps(out), json.dumps(out.get("insights", []))))
-    return cur.lastrowid, out
+    return cur.lastrowid
+
+
+def create_draft(conn: sqlite3.Connection, data_dir: Path, client, text: str, files: list[bytes]) -> tuple[int, dict]:
+    images, saved = read_files(files)
+    if not images and not text.strip():
+        raise SmartError("add a screenshot or paste some notes")
+    out = extract(client, text, images, context_text(conn))  # nothing is stored if extraction fails
+    return store_draft(conn, data_dir, out, text, saved), out
 
 
 def discard(conn: sqlite3.Connection, data_dir: Path, artifact_id: int) -> None:

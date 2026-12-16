@@ -23,7 +23,7 @@ def _sections(conn):
 
 
 def score_series(conn, measure: str) -> list[dict]:
-    """Per-result score for 'quant' or 'verbal': scaled if entered, else labeled estimate."""
+    """Entered scaled scores only. Accuracy is never converted into a score (Spec 22)."""
     secs: dict[int, list] = defaultdict(list)
     for s in conn.execute("SELECT * FROM section_result WHERE section=?", (measure,)):
         secs[s["result_id"]].append(s)
@@ -32,11 +32,6 @@ def score_series(conn, measure: str) -> list[dict]:
         scaled = r["scaled_" + measure]
         if scaled is not None:
             out.append({"date": r["date"], "score": scaled, "est": False, "type": r["type"], "source": r["source"]})
-        elif secs.get(r["id"]):
-            c = sum(s["correct"] or 0 for s in secs[r["id"]])
-            t = sum(s["total"] or 0 for s in secs[r["id"]])
-            if t:
-                out.append({"date": r["date"], "score": estimate(c, t), "est": True, "type": r["type"], "source": r["source"]})
     return out
 
 
@@ -176,9 +171,66 @@ def stale_days(conn, today: date) -> int | None:
     return (today - date.fromisoformat(r["d"])).days if r and r["d"] else None
 
 
+def cause_rows(conn) -> list[dict]:
+    from .entry import CAUSES, LEGACY_CAUSE
+    rows = []
+    for e in conn.execute("SELECT date, topic, error_type, cause FROM error_entry"):
+        c = e["cause"] if e["cause"] in CAUSES else LEGACY_CAUSE.get(e["error_type"], "unclear")
+        rows.append({"date": e["date"], "topic": e["topic"], "cause": c})
+    return rows
+
+
+def cause_share(conn, today: date, days: int = 30) -> list[dict]:
+    from .entry import CAUSES
+    since = (today - timedelta(days=days)).isoformat()
+    n: dict[str, int] = defaultdict(int)
+    for r in cause_rows(conn):
+        if r["date"] >= since:
+            n[r["cause"]] += 1
+    tot = sum(n.values())
+    return sorted(({"cause": c, "label": CAUSES[c][0], "n": v, "pct": round(100 * v / tot)} for c, v in n.items()), key=lambda x: -x["n"])
+
+
+def weekly_causes(conn) -> list[dict]:
+    from .entry import CAUSES
+    weeks: dict[str, dict] = defaultdict(lambda: {c: 0 for c in CAUSES})
+    for r in cause_rows(conn):
+        weeks[week_start(r["date"])][r["cause"]] += 1
+    return [{"week": w, "total": sum(weeks[w].values()), **weeks[w]} for w in sorted(weeks)][-8:]
+
+
+def accuracy_trend(conn, today: date, days: int = 14) -> dict:
+    def acc(lo: date, hi: date):
+        r = conn.execute("SELECT COALESCE(SUM(s.correct),0) c, COALESCE(SUM(s.total - s.unanswered),0) t, COALESCE(SUM(s.total),0) n FROM section_result s"
+                         " JOIN result r ON r.id=s.result_id WHERE r.source='entry' AND r.date > ? AND r.date <= ?", (lo.isoformat(), hi.isoformat())).fetchone()
+        return (r["c"] / r["n"] if r["n"] else None), r["n"]
+    now, nn = acc(today - timedelta(days=days), today)
+    before, bn = acc(today - timedelta(days=2 * days), today - timedelta(days=days))
+    delta = round(100 * (now - before)) if now is not None and before is not None else None
+    return {"pct": round(100 * now) if now is not None else None, "questions": nn, "delta": delta, "prior_questions": bn, "days": days}
+
+
+def strengths(conn, today: date) -> list[str]:
+    from .entry import CAUSES
+    out = []
+    for t in topic_accuracy(conn):
+        if t["acc"] is not None and t["total"] >= 8 and t["acc"] >= 0.8:
+            out.append(f"{t['topic'].title()}: {round(100 * t['acc'])}% over {t['total']} questions")
+    out += [f"{t['topic'].title()} is improving" for t in topic_accuracy(conn) if t["trend"] == "up" and t["total"] >= 8]
+    wk = weekly_causes(conn)
+    if len(wk) >= 2:
+        a, b = wk[-2], wk[-1]
+        for c in CAUSES:
+            if a[c] >= 2 and b[c] < a[c]:
+                out.append(f"“{CAUSES[c][0]}” misses fell from {a[c]} to {b[c]} this week")
+    return out[:6]
+
+
 def dashboard(conn, profile, today: date) -> dict:
     done = completed_dates(conn)
     return {"scores": best_scores(conn, today), "traj": trajectory(conn, profile),
             "topics": topic_accuracy(conn), "errors": weekly_errors(conn), "pacing": pacing(conn),
             "streak": streak(done, today), "calendar": calendar(done, today), "week": weekly_consistency(conn, today),
-            "remaining": days_remaining(profile, today), "stale": stale_days(conn, today)}
+            "remaining": days_remaining(profile, today), "stale": stale_days(conn, today),
+            "cause_share": cause_share(conn, today), "cause_weeks": weekly_causes(conn), "accuracy": accuracy_trend(conn, today),
+            "strengths": strengths(conn, today)}

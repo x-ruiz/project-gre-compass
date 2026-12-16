@@ -1,0 +1,115 @@
+import json
+from datetime import date, timedelta
+
+from app import ai, entry, metrics
+from .conftest import conn_of
+from .helpers import FakeAI
+
+TODAY = date.today().isoformat()
+PNG = b"\x89PNG\r\n\x1a\n" + b"0" * 64
+MISS = {"question_ref": "PS 3 #4", "topic": "algebra", "cause": "method_choice", "what_happened": "expanded both brackets",
+        "deep_cause": "carried complex algebra instead of simplifying first", "pattern": "simplify-late", "trigger": "related brackets", "rule": "Factor before expanding"}
+SET = {"source": "OG PS 3", "date": "", "section": "quant", "kind": "practice_set", "total": 15, "correct": 13, "unanswered": 0, "minutes": 24,
+       "topics": [{"topic": "algebra", "correct": 6, "total": 8}, {"topic": "geometry", "correct": 7, "total": 7}], "misses": [MISS, {**MISS, "question_ref": "PS 3 #9", "cause": "slip", "topic": "geometry"}]}
+TIP = {"question_ref": "PS 3 #2", "topic": "algebra", "what_you_did": "solved fully", "faster_way": "plug in choices", "seconds_saved": 40}
+SHEET = {"top_rules": ["Factor first"], "before_each_question": ["Underline the ask"], "by_pattern": [], "faster_methods": [], "formulas": [], "pacing": []}
+OUT = {"sets": [SET], "insights": ["slow on algebra"], "tips": [TIP], "lessons_found": ["Plug in numbers first"], "sheet": SHEET}
+
+
+def go(c, fake, **data):
+    c.app.state.ai_client = lambda: fake
+    return c.post("/log/smart", files=[("files", ("a.png", PNG, "image/png"))], data=data)
+
+
+def form_from(html_set=0, n=2):
+    f = {"artifact_id": "1", "n_sets": "1", "s0_keep": "1", "s0_source": "OG PS 3", "s0_date": TODAY, "s0_section": "quant", "s0_kind": "practice_set",
+         "s0_total": "15", "s0_correct": "13", "s0_unanswered": "0", "s0_minutes": "24", "s0_topics": "algebra 6/8\ngeometry 7/7", "s0_errors": "", "s0_nm": str(n)}
+    for j, m in enumerate([MISS, {**MISS, "question_ref": "PS 3 #9", "cause": "slip", "topic": "geometry"}][:n]):
+        f.update({f"s0_m{j}_keep": "1", f"s0_m{j}_ref": m["question_ref"], f"s0_m{j}_topic": m["topic"], f"s0_m{j}_cause": m["cause"], f"s0_m{j}_what": m["what_happened"],
+                  f"s0_m{j}_deep": m["deep_cause"], f"s0_m{j}_rule": m["rule"], f"s0_m{j}_pattern": m["pattern"], f"s0_m{j}_trigger": m["trigger"]})
+    return f
+
+
+def test_single_call_draft_with_misses(seeded):  # TC-001
+    fake = FakeAI(OUT)
+    r = go(seeded, fake, lessons="Read the unit")
+    assert len(fake.calls) == 1 and r.status_code == 200
+    assert "PS 3 #4" in r.text and "plug in choices" in r.text and "Plug in numbers first" in r.text
+    assert "Read the unit" in fake.calls[0][1]
+
+
+def test_save_stores_everything(seeded):  # TC-002, TC-003, TC-004
+    go(seeded, FakeAI(OUT), lessons="Read the unit")
+    r = seeded.post("/log/smart/save", data=form_from())
+    assert r.status_code == 303
+    c = conn_of(seeded)
+    assert sorted(x[0] for x in c.execute("SELECT cause FROM error_entry")) == ["method_choice", "slip"]
+    assert c.execute("SELECT COUNT(*) FROM topic_result").fetchone()[0] == 2
+    assert c.execute("SELECT COUNT(*) FROM guide_entry WHERE kind='mistake' AND result_id IS NOT NULL").fetchone()[0] == 2
+    assert sorted(x[0] for x in c.execute("SELECT lesson FROM guide_entry WHERE kind='lesson'")) == ["Plug in numbers first", "Read the unit"]
+    assert c.execute("SELECT COUNT(*) FROM guide_tip").fetchone()[0] == 1 and c.execute("SELECT COUNT(*) FROM guide_sheet").fetchone()[0] == 1
+    assert c.execute("SELECT result_id FROM artifact").fetchone()[0] is not None
+
+
+def test_shallow_reason_blocks(seeded):  # TC-005
+    bad = {**OUT, "sets": [{**SET, "misses": [{**MISS, "deep_cause": "careless"}]}]}
+    r = go(seeded, FakeAI(bad))
+    assert r.status_code == 502 and conn_of(seeded).execute("SELECT COUNT(*) FROM artifact").fetchone()[0] == 0
+
+
+def test_unticked_miss_not_saved(seeded):  # TC-006
+    go(seeded, FakeAI(OUT))
+    f = form_from()
+    del f["s0_m1_keep"]
+    seeded.post("/log/smart/save", data=f)
+    assert conn_of(seeded).execute("SELECT COUNT(*) FROM error_entry").fetchone()[0] == 1
+
+
+def test_delete_result_cascades(seeded):  # TC-007
+    go(seeded, FakeAI(OUT))
+    seeded.post("/log/smart/save", data=form_from())
+    c = conn_of(seeded)
+    rid = c.execute("SELECT id FROM result WHERE source='entry'").fetchone()[0]
+    entry.delete_result(c, rid)
+    assert all(c.execute(f"SELECT COUNT(*) FROM {t}").fetchone()[0] == 0 for t in ("error_entry", "guide_entry", "guide_tip"))
+
+
+def test_sparse_reply_ok(seeded):  # TC-008
+    sparse = {"sets": [{k: v for k, v in SET.items() if k != "misses"}], "insights": []}
+    r = go(seeded, FakeAI(sparse))
+    assert r.status_code == 200
+    f = form_from(n=0)
+    assert seeded.post("/log/smart/save", data=f).status_code == 303
+
+
+def test_cause_metrics_and_legacy(seeded):  # Spec 21
+    c = conn_of(seeded)
+    d = date.today().isoformat()
+    c.execute("INSERT INTO error_entry (date,topic,error_type,cause) VALUES (?,?,?,?)", (d, "algebra", "content_gap", "trap"))
+    c.execute("INSERT INTO error_entry (date,topic,error_type) VALUES (?,?,?)", (d, "algebra", "careless"))
+    c.commit()
+    share = {x["cause"]: x["n"] for x in metrics.cause_share(c, date.today())}
+    assert share == {"trap": 1, "slip": 1}
+    assert metrics.weekly_causes(c)[-1]["total"] == 2
+
+
+def test_strengths_and_accuracy(seeded):  # Spec 21 / 22
+    c = conn_of(seeded)
+    d = date.today().isoformat()
+    cur = c.execute("INSERT INTO result (date,type,source,label) VALUES (?,?,?,?)", (d, "practice_set", "entry", "x"))
+    rid = cur.lastrowid
+    c.execute("INSERT INTO section_result (result_id,section,n,correct,total,unanswered,seconds) VALUES (?,?,?,?,?,?,?)", (rid, "quant", 1, 17, 20, 0, None))
+    c.execute("INSERT INTO topic_result (result_id,topic,correct,total) VALUES (?,?,?,?)", (rid, "geometry", 17, 20))
+    c.commit()
+    assert any("Geometry" in s for s in metrics.strengths(c, date.today()))
+    assert metrics.accuracy_trend(c, date.today())["pct"] == 85
+
+
+def test_no_estimated_scores(seeded):  # TC-001/TC-003 Spec 22
+    c = conn_of(seeded)
+    cur = c.execute("INSERT INTO result (date,type,source,label) VALUES (?,?,?,?)", (date.today().isoformat(), "practice_set", "entry", "x"))
+    c.execute("INSERT INTO section_result (result_id,section,n,correct,total,unanswered,seconds) VALUES (?,?,?,?,?,?,?)", (cur.lastrowid, "quant", 1, 15, 15, 0, None))
+    c.commit()
+    assert all(not p["est"] for p in metrics.score_series(c, "quant")) and len(metrics.score_series(c, "quant")) <= 1
+    html = seeded.get("/").text
+    assert "Why I miss questions" in html and "Accuracy, last 14 days" in html and "100%" in html

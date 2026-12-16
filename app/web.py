@@ -30,9 +30,8 @@ def register(app: FastAPI) -> None:
         d = metrics.dashboard(conn, p, date.today())
         items = trophies.case(conn)
         return render(request, "home.html", d=d, nxt=trophies.next_within_reach(items),
-                      traj_svg=charts.trajectory_svg(d["traj"]), err_svg=charts.stacked_bars_svg(d["errors"]),
-                      unans_svg=charts.line_svg([x["unanswered"] for x in d["pacing"]], "Unanswered per quant section", "#f87171"),
-                      today_day=today_day(conn))
+                      traj_svg=charts.trajectory_svg(d["traj"]) if d["traj"]["points"] else "",
+                      cause_svg=charts.cause_bars_svg(d["cause_weeks"]), cause_colors=charts.CAUSE_COLORS, today_day=today_day(conn))
 
     def day_status(day: dict, sessions: dict, today: str) -> str:
         s = sessions.get(day["date"])
