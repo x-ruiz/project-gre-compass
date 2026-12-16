@@ -1,0 +1,10 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Sign in · GRE Compass</title><link rel="stylesheet" href="/static/style.css"></head>
+<body><main style="max-width:420px;margin:12vh auto;padding:0 16px">
+<div class="card" style="text-align:center"><h1 style="margin-top:0">🧭 GRE Compass</h1>
+<p class="muted">Your private GRE prep: plan, practice log, and test-day guide.</p>
+{% if error %}<div class="err">{{ error }}</div>{% endif %}
+{% if on %}<p><a href="/auth/google"><button style="width:100%">Sign in with Google</button></a></p>
+<p class="muted" style="font-size:12px">Each Google account gets its own separate data.</p>
+{% else %}<p class="muted">Google sign-in is not configured. Set <code>GOOGLE_CLIENT_ID</code> and <code>GOOGLE_CLIENT_SECRET</code>.</p>{% endif %}
+</div></main></body></html>

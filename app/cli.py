@@ -11,6 +11,7 @@ def main(argv: list[str] | None = None) -> int:
     sub = p.add_subparsers(dest="cmd")
     r = sub.add_parser("reset", help="back up, then clear the database")
     r.add_argument("--scope", choices=["logs", "all"], default="logs", help="logs keeps profile and plan; all clears everything")
+    r.add_argument("--email", help="with Google sign-in on: reset this account's data instead of the local data")
     r.add_argument("--yes", action="store_true", help="skip the confirmation prompt")
     args = p.parse_args(argv)
     if args.cmd == "reset":
@@ -20,8 +21,11 @@ def main(argv: list[str] | None = None) -> int:
         if s.connect_ex((host, args.port)) == 0:
             print(f"gre-compass: port {args.port} is in use; pick another with --port", file=sys.stderr)
             return 1
+    import os
+    os.environ.setdefault("GRE_BASE_URL", f"http://{host}:{args.port}")
     try:
-        db.open_db(config.data_dir()).close()
+        if not os.environ.get("GOOGLE_CLIENT_ID"):
+            db.open_db(config.data_dir()).close()
     except db.SchemaTooNew as e:
         print(f"gre-compass: {e}", file=sys.stderr)
         return 2
@@ -35,6 +39,12 @@ def main(argv: list[str] | None = None) -> int:
 
 def _reset(args) -> int:
     data = config.data_dir()
+    if args.email:
+        from .tenancy import Tenants
+        data = Tenants(data, True).dir_for_email(args.email)
+        if data is None:
+            print(f"gre-compass: no account for {args.email}", file=sys.stderr)
+            return 1
     conn = db.open_db(data)
     what = "logged data (profile and plan are kept)" if args.scope == "logs" else "EVERYTHING (profile, plans, logs)"
     if not args.yes and input(f"Reset {what} in {data}? A backup is written first. Type RESET to continue: ") != "RESET":

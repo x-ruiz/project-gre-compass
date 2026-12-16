@@ -14,5 +14,9 @@ GRE study tool: a local, AI-driven web app that tracks GRE prep and generates th
 | :--- | :--- |
 | Run the app | `uv run gre-compass` (needs `ANTHROPIC_API_KEY` only for plan and coaching) |
 | Tests (offline) | `uv run pytest` |
-| Reset data (backs up first) | `uv run gre-compass reset [--scope all]` |
+| Reset data (backs up first) | `uv run gre-compass reset [--scope all] [--email you@gmail.com]` |
 | Spec lint | `python3 <playground-ai-engineering>/skills/spec-driven-development/scripts/check_spec.py specs` |
+
+## Sign-in
+
+Google sign-in is on only when `GOOGLE_CLIENT_ID` is set (Spec 25); data is one SQLite database per account under `data/users/`. Routes and modules use the `conn` and `data_dir` proxies from `app/tenancy.py`; worker threads must be handed the real connection explicitly. Never commit `data/` or client secrets.

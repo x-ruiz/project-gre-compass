@@ -14,6 +14,19 @@ uv run gre-compass                        # http://127.0.0.1:8000  (use --port N
 
 Data lives in `data/gre.db` (gitignored; override with `GRE_DATA_DIR`). The server binds to loopback only. The only network call is the Claude API request when you generate a plan or run the weekly review. `GRE_AI_MODEL` overrides the model.
 
+## Sign in with Google (optional, separate data per account)
+
+Without any setup the app is a single local user. To let several people use it, each with their own private data, create a Google OAuth client (Google Cloud Console → APIs & Services → Credentials → Create credentials → OAuth client ID → *Web application*), add `http://127.0.0.1:8000/auth/callback` as an authorized redirect URI, then:
+
+```bash
+export GOOGLE_CLIENT_ID=...apps.googleusercontent.com
+export GOOGLE_CLIENT_SECRET=...
+export GRE_ALLOWED_EMAILS=you@gmail.com,friend@gmail.com   # optional allowlist
+uv run gre-compass
+```
+
+Each Google account gets its own database, uploads and backups under `data/users/`. The first account to sign in receives a copy of any data you had before enabling sign-in (originals stay in `data/`). Reset one account with `uv run gre-compass reset --email you@gmail.com`. A different `--port` needs `GRE_BASE_URL` to match the redirect URI you registered.
+
 ## First-day flow
 
 1. Open the app and upload your profile on `/profile` (format below).
@@ -44,10 +57,10 @@ The app owns the coaching loop, so a fresh Claude conversation is not needed; th
 gre-compass/
 ├── OVERVIEW.md   # High-level project overview (specs hold the details)
 ├── AGENTS.md     # Agent rules and commands (CLAUDE.md imports it)
-├── app/          # FastAPI app: profile, entry, metrics, trophies, ai, coach, templates
+├── app/          # FastAPI app: profile, entry, metrics, trophies, ai, coach, auth, templates
 ├── examples/     # profile.example.md: a trimmed starter profile
 ├── tests/        # pytest suite (offline; AI is faked)
-├── specs/        # SDD specs 01-24
+├── specs/        # SDD specs 01-25
 └── notes/
 ```
 

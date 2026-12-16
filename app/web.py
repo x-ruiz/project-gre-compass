@@ -7,7 +7,7 @@ from datetime import date, timedelta
 from fastapi import FastAPI, HTTPException, Request
 from fastapi.responses import HTMLResponse, JSONResponse, PlainTextResponse, RedirectResponse
 
-from . import ai, charts, coach, entry, guide, metrics, plan_store, planner, profile as prof, trophies
+from . import ai, charts, coach, entry, guide, metrics, plan_store, planner, profile as prof, tenancy, trophies, usage
 
 
 def today_day(conn):
@@ -20,7 +20,13 @@ def today_day(conn):
 def register(app: FastAPI) -> None:
     conn = app.state.conn
     render = app.state.render
-    app.state.ai_client = ai.default_client  # tests inject a fake factory
+    def default_client():
+        c = ai.default_client()
+        real = app.state.tenants.resolve().conn  # metering follows the account that made the request
+        c.sink = lambda purpose, model, i, o: usage.record(real, purpose, model, i, o)
+        return c
+
+    app.state.ai_client = default_client  # tests inject a fake factory
 
     @app.get("/", response_class=HTMLResponse)
     def home(request: Request):
@@ -69,14 +75,14 @@ def register(app: FastAPI) -> None:
     def schedule(request: Request, d: str | None = None, adjusted: int = 0):
         return render(request, "schedule.html", adjusted=bool(adjusted), **schedule_ctx(selected=d))
 
-    app.state.plan_job = {"status": "idle", "chars": 0, "started": 0.0, "step": 0, "steps": 0, "error": None}
+    app.state.plan_job = tenancy.PerAccount(app.state.tenants, lambda: {"status": "idle", "chars": 0, "started": 0.0, "step": 0, "steps": 0, "error": None})
     app.state.run_inline = False  # tests run the job synchronously
     job_lock = threading.Lock()
 
-    def run_job(replan_from: date | None = None):
-        job = app.state.plan_job
+    def run_job(real, client, job, replan_from: date | None = None):
+        # Runs in a worker thread: it gets the account's own connection, client and job record explicitly.
         try:
-            planner.generate_plan(conn, app.state.ai_client(), on_progress=lambda n: job.update(chars=n),
+            planner.generate_plan(real, client, on_progress=lambda n: job.update(chars=n),
                                   on_step=lambda d, t: job.update(step=d, steps=t), replan_from=replan_from)
             job.update(status="done", error=None)
         except ai.MissingKey as e:
@@ -92,16 +98,17 @@ def register(app: FastAPI) -> None:
         if prof.get_profile(conn) is None:
             return render(request, "schedule.html", status=409, **schedule_ctx("Import a profile first."))
         try:
-            app.state.ai_client()  # fail fast on a missing key
+            client = app.state.ai_client()  # fail fast on a missing key
         except ai.MissingKey as e:
             return render(request, "schedule.html", status=503, **schedule_ctx(str(e)))
+        job, real = app.state.plan_job.mine(), app.state.tenants.resolve().conn
         with job_lock:
-            if app.state.plan_job["status"] != "running":
-                app.state.plan_job.update(status="running", chars=0, step=0, steps=0, started=time.time(), error=None)
+            if job["status"] != "running":
+                job.update(status="running", chars=0, step=0, steps=0, started=time.time(), error=None)
                 if app.state.run_inline:
-                    run_job(replan_from)
+                    run_job(real, client, job, replan_from)
                 else:
-                    threading.Thread(target=run_job, args=(replan_from,), daemon=True).start()
+                    threading.Thread(target=run_job, args=(real, client, job, replan_from), daemon=True).start()
         return RedirectResponse("/schedule", status_code=303)
 
     @app.post("/plan/generate", response_class=HTMLResponse)

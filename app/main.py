@@ -7,17 +7,23 @@ from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, Redirect
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 
-from . import ai, config, db, entry, profile as prof, smart, trophies, upload, usage
+from . import ai, auth, config, db, entry, login, profile as prof, smart, tenancy, trophies, upload, usage
 
 HERE = Path(__file__).parent
 
 
-def create_app(data_dir: Path | None = None) -> FastAPI:
+def create_app(data_dir: Path | None = None, settings: auth.Settings | None = None) -> FastAPI:
     data = Path(data_dir) if data_dir else config.data_dir()
-    conn = db.open_db(data)  # applies migrations; refuses a newer schema
+    settings = settings or auth.from_env()
+    tenants = tenancy.Tenants(data, settings.on)
+    if not settings.on:
+        tenants.local()  # applies migrations now; refuses a newer schema
+    conn, data_proxy = tenancy.ConnProxy(tenants), tenancy.DirProxy(tenants)
     app = FastAPI(title="GRE Compass")
     app.state.conn = conn
-    app.state.data_dir = data
+    app.state.data_dir = data_proxy
+    app.state.tenants, app.state.auth = tenants, settings
+    key = auth.load_key(data)
     ai.usage_sink = lambda purpose, model, i, o: usage.record(conn, purpose, model, i, o)
     app.state.templates = Jinja2Templates(directory=str(HERE / "templates"))
     app.mount("/static", StaticFiles(directory=str(HERE / "static")), name="static")
@@ -28,12 +34,17 @@ def create_app(data_dir: Path | None = None) -> FastAPI:
         ctx.setdefault("path", request.url.path)
         ctx.setdefault("celebrate", trophies.unseen(conn))
         ctx.setdefault("xp", trophies.xp(conn))
+        t = tenancy.current.get()
+        ctx.setdefault("user", t.user if settings.on and t else None)
         return app.state.templates.TemplateResponse(request, name, ctx, status_code=status)
 
     app.state.render = render
+    login.register(app, settings, tenants, key)
 
     @app.get("/health")
     def health():
+        if settings.on and tenancy.current.get() is None:
+            return {"status": "ok", "auth": True}
         try:
             version = db.current_version(conn)
             has = prof.get_profile(conn) is not None
