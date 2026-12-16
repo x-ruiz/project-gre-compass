@@ -65,6 +65,7 @@ INSERT INTO topic_result (result_id, topic, correct, total)
   FROM result r JOIN section_result s ON s.result_id=r.id
   WHERE r.focus_topic IS NOT NULL AND r.source='entry' GROUP BY r.id;
 """),
+    (8, "CREATE TABLE ai_usage (id INTEGER PRIMARY KEY AUTOINCREMENT, created_at TEXT NOT NULL, purpose TEXT NOT NULL, model TEXT NOT NULL, input_tokens INTEGER NOT NULL, output_tokens INTEGER NOT NULL);"),
 ]
 
 

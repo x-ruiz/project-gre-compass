@@ -71,5 +71,5 @@ def test_migration_backfills_topic_rows(tmp_path):  # TC-009
     conn.execute("INSERT INTO result (date,type,source,focus_topic) VALUES ('2026-10-01','timed_set','entry','algebra')")
     conn.execute("INSERT INTO section_result (result_id,section,correct,total) VALUES (1,'quant',7,10)")
     conn.commit()
-    assert db.migrate(conn) == 1
+    assert db.migrate(conn) == len(db.MIGRATIONS) - 6
     assert tuple(conn.execute("SELECT topic,correct,total FROM topic_result").fetchone()) == ("algebra", 7, 10)

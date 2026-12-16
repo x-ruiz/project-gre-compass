@@ -14,6 +14,11 @@ Verbal {{ profile.target_verbal_lo }}–{{ profile.target_verbal_hi }}<br><span 
 <li><code>Test date: Saturday, February 6, 2027</code></li><li><code>Aim: Quant 163–165, Verbal 157–160</code></li>
 <li>A <code>## Baseline …(September 2026…</code> heading with <code>Verbal 156, Quant 160, Analytical Writing 4.0</code></li>
 <li>Optional: <code>Quant section 1: 9/12 correct</code> lines</li></ul>{% endif %}</div></div>
+<div class="card" style="margin-top:16px"><h2>AI usage (estimate)</h2>
+{% if usage.total.calls %}<p><span class="big" style="font-size:28px">{{ '$%.2f' % usage.total.cost }}</span>{% if not usage.total.complete %} <span class="muted">(some models unpriced)</span>{% endif %}
+<span class="muted"> · {{ usage.total.calls }} calls · {{ '{:,}'.format(usage.total.input) }} tokens in · {{ '{:,}'.format(usage.total.output) }} out</span></p>
+<table>{% for k,v in usage.by_purpose.items() %}<tr><td>{{ k.replace('submit_','') }}</td><td>{{ v.calls }} calls</td><td class="muted">{{ '{:,}'.format(v.input) }} in / {{ '{:,}'.format(v.output) }} out</td><td>{{ '$%.3f' % v.cost }}</td></tr>{% endfor %}</table>
+{% else %}<p class="muted">No AI calls yet. A plan costs roughly 10–25 cents, a screenshot import a cent or two, and a weekly review a few cents on the default model.</p>{% endif %}</div>
 <div class="card" style="margin-top:16px;border-color:#7f1d1d"><h2 style="color:#fca5a5">Reset data</h2>
 <p class="muted">A backup is written to <code>data/backups/</code> first. Type <b>RESET</b> to confirm.</p>
 <div class="grid g2">

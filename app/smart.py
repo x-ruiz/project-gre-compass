@@ -10,6 +10,8 @@ from pathlib import Path
 from . import ai, entry
 
 MAX_BYTES = 5_000_000
+MAX_PDF_BYTES = 10_000_000
+MAX_PDF_PAGES = 30
 MAX_FILES = 4
 KINDS = ["practice_set", "timed_set", "mini_check", "practice_test"]
 TOPIC_ENUM = entry.TOPICS + ["other"]
@@ -51,7 +53,13 @@ class SmartError(Exception):
         self.message, self.status = message, status
 
 
+def pdf_pages(data: bytes) -> int:
+    return len(re.findall(rb"/Type\s*/Page(?![a-zA-Z])", data))
+
+
 def sniff(data: bytes) -> tuple[str, str] | None:
+    if data.startswith(b"%PDF-"):
+        return "application/pdf", "pdf"
     if data.startswith(b"\x89PNG\r\n\x1a\n"):
         return "image/png", "png"
     if data.startswith(b"\xff\xd8\xff"):
@@ -64,7 +72,7 @@ def sniff(data: bytes) -> tuple[str, str] | None:
 
 
 def safe_name(name: str) -> bool:
-    return bool(re.fullmatch(r"[0-9a-f]{32}\.(png|jpg|gif|webp)", name))
+    return bool(re.fullmatch(r"[0-9a-f]{32}\.(png|jpg|gif|webp|pdf)", name))
 
 
 def extract(client, text: str, images: list[tuple[str, str]]) -> dict:
@@ -77,14 +85,19 @@ def extract(client, text: str, images: list[tuple[str, str]]) -> dict:
 
 def create_draft(conn: sqlite3.Connection, data_dir: Path, client, text: str, files: list[bytes]) -> tuple[int, dict]:
     if len(files) > MAX_FILES:
-        raise SmartError(f"at most {MAX_FILES} images per import")
+        raise SmartError(f"at most {MAX_FILES} files per import")
     images, saved = [], []
     for raw in files:
-        if len(raw) > MAX_BYTES:
-            raise SmartError("each image must be 5 MB or smaller")
         kind = sniff(raw)
         if kind is None:
-            raise SmartError("only PNG, JPEG, WebP, or GIF images are accepted")
+            raise SmartError("only PNG, JPEG, WebP, GIF images or PDF files are accepted")
+        if kind[1] == "pdf":
+            if len(raw) > MAX_PDF_BYTES:
+                raise SmartError("a PDF must be 10 MB or smaller")
+            if pdf_pages(raw) > MAX_PDF_PAGES:
+                raise SmartError(f"a PDF can have at most {MAX_PDF_PAGES} pages; split it or send the relevant pages")
+        elif len(raw) > MAX_BYTES:
+            raise SmartError("each image must be 5 MB or smaller")
         images.append((kind[0], base64.b64encode(raw).decode()))
         saved.append((raw, kind[1]))
     if not images and not text.strip():

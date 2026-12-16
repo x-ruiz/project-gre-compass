@@ -45,14 +45,14 @@ gre-study-tool/
 ├── app/          # FastAPI app: profile, entry, metrics, trophies, ai, coach, templates
 ├── examples/     # profile.example.md: a trimmed starter profile
 ├── tests/        # pytest suite (offline; AI is faked)
-├── specs/        # SDD specs 01-15
+├── specs/        # SDD specs 01-16
 └── notes/
 ```
 
 ## Logging work
 
 - **Quick practice set** (`/log`): date, section, topic, source (for example "Official Guide Quant, Set 3"), correct of total, minutes, and misses by cause. Ten seconds per set.
-- **Smart import**: upload screenshots of graded sets and/or paste notes or a score table. The AI extracts sets, per-topic counts, misses by cause, and insights; you review and edit, then save. Originals are kept under `data/uploads/` and shown in the feed. Insights flow into weekly coaching and replans. Needs `ANTHROPIC_API_KEY`.
+- **Smart import**: upload screenshots (or one PDF of up to 30 pages) of graded sets and/or paste notes or a score table. The AI extracts sets, per-topic counts, misses by cause, and insights; you review and edit, then save. Originals are kept under `data/uploads/` and shown in the feed. Insights flow into weekly coaching and replans. Needs `ANTHROPIC_API_KEY`.
 - The feed under the forms shows every entry with score, percent, pace, topics, and errors, and lets you delete one.
 
 ## Resetting
@@ -74,5 +74,6 @@ uv run pytest      # offline test suite
 | `2026-12-16` | Spec 09: faster generation (code builds the calendar, parallel per-week calls) and a trimmed example profile. |
 | `2026-12-16` | Spec 10: interactive month calendar with a today card and modular action cards with done-when checklists. |
 | `2026-12-16` | Spec 11: time-boxed blocks (minutes in, question counts derived), code-added error review and log blocks, sums enforced. |
+| `2026-12-16` | Spec 16: Smart Import accepts a PDF (10 MB, 30 pages); every AI call is metered and the Profile page shows an estimated cost. |
 | `2026-12-16` | Spec 13-15: database reset with backup; quick practice-set logging with a recent-work feed and per-topic results; smart import of screenshots and notes with evidence kept. |
 | `2026-12-16` | Spec 12: record what you actually did or skipped on a day and replan from tomorrow or today; past days are preserved. |

@@ -50,9 +50,9 @@
 <p><button>Save set</button></p></form></div>
 
 <div class="card" style="margin-bottom:16px"><h2>📸 Smart import</h2>
-<p class="muted">Upload screenshots of graded sets and/or paste notes or a score table. The AI reads them, you review, then it saves with the original kept.</p>
+<p class="muted">Upload screenshots or one PDF (up to 30 pages) of graded sets and/or paste notes or a score table. The questions themselves aren't needed. The AI reads them, you review, then it saves with the original kept.</p>
 <form method="post" action="/log/smart" enctype="multipart/form-data" onsubmit="var b=this.querySelector('button');b.disabled=true;b.textContent='Reading… up to a minute';">
-<input type="file" name="files" accept="image/png,image/jpeg,image/webp,image/gif" multiple>
+<input type="file" name="files" accept="image/png,image/jpeg,image/webp,image/gif,application/pdf" multiple>
 <label>Notes or pasted text (optional)</label><textarea name="text" placeholder="e.g. Did 15 geometry from the OG, got 11, two careless slips, ran out of time on the last 3"></textarea>
 <p><button>Read it</button></p></form></div>
 
@@ -95,7 +95,7 @@
 {% if w.sec_per_q %}<span class="chip">⏱ {{ w.sec_per_q }} s/q</span>{% endif %}
 {% for t in w.topics %}<span class="chip">{{ t }}</span>{% endfor %}
 {% for k,n in w.errors.items() %}<span class="chip">{{ {'content_gap':'content','careless':'careless','time_out':'time'}[k] }} ×{{ n }}</span>{% endfor %}</div>
-{% for im in w.images %}<a href="/uploads/{{ im }}" target="_blank"><img src="/uploads/{{ im }}" alt="graded set" style="max-width:100%;max-height:120px;border-radius:8px;border:1px solid var(--line);margin-right:6px"></a>{% endfor %}
+{% for im in w.images %}{% if im.endswith('.pdf') %}<a class="chip" href="/uploads/{{ im }}" target="_blank">📄 PDF</a>{% else %}<a href="/uploads/{{ im }}" target="_blank"><img src="/uploads/{{ im }}" alt="graded set" style="max-width:100%;max-height:120px;border-radius:8px;border:1px solid var(--line);margin-right:6px"></a>{% endif %}{% endfor %}
 </div>{% endfor %}</div>
 </div>
 {% endblock %}

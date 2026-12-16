@@ -6,7 +6,7 @@ from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, Redirect
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 
-from . import ai, config, db, entry, profile as prof, smart, trophies
+from . import ai, config, db, entry, profile as prof, smart, trophies, usage
 
 HERE = Path(__file__).parent
 
@@ -17,6 +17,7 @@ def create_app(data_dir: Path | None = None) -> FastAPI:
     app = FastAPI(title="GRE Study Tool")
     app.state.conn = conn
     app.state.data_dir = data
+    ai.usage_sink = lambda purpose, model, i, o: usage.record(conn, purpose, model, i, o)
     app.state.templates = Jinja2Templates(directory=str(HERE / "templates"))
     app.mount("/static", StaticFiles(directory=str(HERE / "static")), name="static")
 
@@ -41,7 +42,7 @@ def create_app(data_dir: Path | None = None) -> FastAPI:
 
     @app.get("/profile", response_class=HTMLResponse)
     def profile_page(request: Request):
-        return render(request, "profile.html", errors={}, ok=request.query_params.get("ok"), reset=request.query_params.get("reset"))
+        return render(request, "profile.html", errors={}, ok=request.query_params.get("ok"), reset=request.query_params.get("reset"), usage=usage.summary(conn))
 
     @app.post("/profile", response_class=HTMLResponse)
     async def profile_upload(request: Request, file: UploadFile = File(...)):
@@ -51,7 +52,7 @@ def create_app(data_dir: Path | None = None) -> FastAPI:
             prof.import_profile(conn, text)
         except prof.ProfileError as e:
             status = 413 if "larger" in e.errors.get("file", "") else 422
-            return render(request, "profile.html", status=status, errors=e.errors, ok=None)
+            return render(request, "profile.html", status=status, errors=e.errors, ok=None, usage=usage.summary(conn))
         return RedirectResponse("/profile?ok=1", status_code=303)
 
     # ---- Spec 02: data entry ----
@@ -138,7 +139,7 @@ def create_app(data_dir: Path | None = None) -> FastAPI:
     @app.post("/log/smart", response_class=HTMLResponse)
     async def log_smart(request: Request):
         form = await request.form()
-        files = [await f.read(smart.MAX_BYTES + 1) for f in form.getlist("files") if getattr(f, "filename", "")]
+        files = [await f.read(smart.MAX_PDF_BYTES + 1) for f in form.getlist("files") if getattr(f, "filename", "")]
         try:
             client = app.state.ai_client()
             aid, out = smart.create_draft(conn, app.state.data_dir, client, str(form.get("text") or ""), files)
@@ -198,7 +199,7 @@ def create_app(data_dir: Path | None = None) -> FastAPI:
     async def admin_reset(request: Request):
         form = dict((await request.form()).items())
         if form.get("confirm") != "RESET" or form.get("scope") not in ("logs", "all"):
-            return render(request, "profile.html", status=422, errors={"reset": "type RESET and choose a scope"}, ok=None)
+            return render(request, "profile.html", status=422, errors={"reset": "type RESET and choose a scope"}, ok=None, usage=usage.summary(conn))
         dest = db.reset(conn, app.state.data_dir, form["scope"])
         return RedirectResponse(f"/profile?reset={dest.name}", status_code=303)
 

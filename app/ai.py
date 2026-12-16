@@ -25,6 +25,9 @@ class PlanInvalid(Exception):
         self.violations = violations
 
 
+usage_sink = None  # set by the app: callable(purpose, model, input_tokens, output_tokens)
+
+
 class ClaudeClient:
     """Thin streaming wrapper; the only network egress in the app."""
 
@@ -40,7 +43,8 @@ class ClaudeClient:
             with self._c.messages.stream(
                 model=config.ai_model(), max_tokens=max_tokens, system=system,
                 messages=[{"role": "user", "content": [
-                    *[{"type": "image", "source": {"type": "base64", "media_type": mt, "data": b64}} for mt, b64 in (images or [])],
+                    *[({"type": "document", "source": {"type": "base64", "media_type": mt, "data": b64}} if mt == "application/pdf"
+                       else {"type": "image", "source": {"type": "base64", "media_type": mt, "data": b64}}) for mt, b64 in (images or [])],
                     {"type": "text", "text": user}]}],
                 output_config={"effort": effort, "format": {"type": "json_schema", "schema": strict_schema(tool["input_schema"])}},
             ) as stream:
@@ -52,6 +56,12 @@ class ClaudeClient:
                 msg = stream.get_final_message()
         except Exception as e:  # network, auth, rate limit
             raise AIError(f"{type(e).__name__}: {e}") from e
+        u = getattr(msg, "usage", None)
+        if usage_sink and u is not None:
+            try:
+                usage_sink(tool["name"], config.ai_model(), u.input_tokens, u.output_tokens)
+            except Exception:  # metering must never break a request
+                pass
         if msg.stop_reason == "max_tokens":
             raise AIError("the reply hit the output token limit and was cut off; try again")
         if msg.stop_reason == "refusal":
