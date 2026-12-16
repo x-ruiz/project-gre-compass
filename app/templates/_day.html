@@ -1,0 +1,5 @@
+{% macro day_card(d) %}<div class="day {{ d.status }}"><b>{{ d.date }}</b> <span class="pill">{{ d.kind.replace('_',' ') }}</span> <span class="muted">{{ d.minutes }} min</span>
+{% if d.status=='done' %}<span class="good">✓ done</span>{% elif d.status=='missed' %}<span class="bad">missed</span>{% endif %}
+{% for b in d.blocks %}<div class="muted" style="font-size:14px">• {{ b.topic }} — {{ b.resource }}{% if b.count %} · {{ b.count }} q{% endif %}{% if b.timed %} · timed{% endif %}{% if b.done_when %}<br>&nbsp;&nbsp;done when: {{ b.done_when }}{% endif %}</div>{% endfor %}
+{% if d.kind != 'rest' %}{% if d.status=='done' %}<form method="post" action="/schedule/day/{{ d.date }}/undo" style="display:inline"><button class="ghost">Undo</button></form>
+{% elif d.date <= today %}<form method="post" action="/schedule/day/{{ d.date }}/done" style="display:inline"><button>Mark done</button></form>{% endif %}{% endif %}</div>{% endmacro %}

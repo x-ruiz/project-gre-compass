@@ -1,20 +1,61 @@
 # GRE Study Tool
 
-A GRE study tool with a frontend UI that displays study content. Scope, stack, and features are still to be defined.
+A local, AI-driven GRE prep tracker. Upload your profile markdown and the app seeds your baseline, generates a week-by-week plan, fills the schedule, tracks your timed sets, errors, and sessions, and shows a morale-first dashboard with trophies and XP. See [OVERVIEW.md](./OVERVIEW.md) for the big picture and `specs/` for the contracts.
+
+## Run it
+
+```bash
+cd gre-study-tool
+export ANTHROPIC_API_KEY=sk-ant-...   # only needed for plan generation and weekly coaching
+uv run gre-tool                        # http://127.0.0.1:8000  (use --port N to change)
+```
+
+Data lives in `gre-study-tool/data/gre.db` (gitignored; override with `GRE_DATA_DIR`). The server binds to loopback only. The only network call is the Claude API request when you generate a plan or run the weekly review. `GRE_AI_MODEL` overrides the model.
+
+## First-day flow
+
+1. Open the app and upload your profile on `/profile` (format below).
+2. Open `/schedule` and press **Generate my plan** (about a minute).
+3. Each day: mark the session done on the dashboard or schedule, log timed sets and errors on `/log`.
+4. Each Sunday: open `/coach`, press **Run weekly review**, read the verdict, and accept the proposed next week.
+
+## Profile format
+
+| Needed | Looks like |
+| :--- | :--- |
+| Test date | `Test date: Saturday, February 6, 2027` |
+| Targets | `Aim: Quant 163–165, Verbal 157–160` |
+| Baseline | A heading containing `Baseline` and a month and year, then `Verbal 156, Quant 160, Analytical Writing 4.0` |
+| Optional section counts | `Quant section 1: 9/12 correct` (add `2 questions left unanswered` for blanks) |
+
+Everything else in the file (schedule, constraints, goals) is passed to the plan generator as context.
+
+## Coaching loop
+
+The app's coach reads the week's data (scores, topic accuracy, errors, pacing, streak) and returns what improved, what regressed, a verdict (on track for 163+, on track for 160–162, or consider the retake path), and a proposed next 7 days. Every change must cite a number, and nothing changes until you press **Accept**. The dashboard nags you for new numbers when no result has been logged in 5 days.
+
+To coach from a fresh Claude conversation instead, paste your profile and the `data/gre.db` summaries from the dashboard.
 
 ## Layout
 
 ```text
 gre-study-tool/
-├── README.md
-├── OVERVIEW.md  # High-level project overview (specs hold the details)
-├── AGENTS.md    # Agent rules and commands (CLAUDE.md imports it)
-├── CLAUDE.md
-├── frontend/    # UI (stack TBD)
-├── specs/       # Design specs (specs/NN_<snake_case>.md)
-└── notes/       # Study notes and research
+├── OVERVIEW.md   # High-level project overview (specs hold the details)
+├── AGENTS.md     # Agent rules and commands (CLAUDE.md imports it)
+├── app/          # FastAPI app: profile, entry, metrics, trophies, ai, coach, templates
+├── tests/        # pytest suite (offline; AI is faked)
+├── specs/        # SDD specs 01-07
+└── notes/
 ```
 
-## Status
+## Development
 
-See [OVERVIEW.md](./OVERVIEW.md) for the big picture. Scaffold only. Context and requirements to follow.
+```bash
+uv run pytest      # offline test suite
+```
+
+## Changelog
+
+| Date | Change |
+| :--- | :--- |
+| `2026-12-16` | Implemented Specs 01-07: foundation and profile import, data entry, dashboard, trophies and XP, AI plan generation, schedule view, weekly AI coaching. |

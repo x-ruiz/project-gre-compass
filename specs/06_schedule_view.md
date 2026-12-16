@@ -2,7 +2,7 @@
 
 | Field | Value |
 | :--- | :--- |
-| **Status** | `Approved` |
+| **Status** | `Implemented` |
 | **Owner** | Xavier Ruiz |
 | **Component** | `gre-study-tool/app` · Python 3.11+, FastAPI, Jinja2 |
 | **Archetype / Tier** | HTTP Service (local) · Mini-Spec (`5–10 TCs`) |

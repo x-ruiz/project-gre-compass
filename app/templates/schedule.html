@@ -1,0 +1,13 @@
+{% extends "base.html" %}{% from "_day.html" import day_card with context %}{% block title %}Schedule · GRE Tool{% endblock %}
+{% block content %}
+<h1>Schedule</h1><p class="sub">Your week-by-week plan, generated from your profile.</p>
+{% if error %}<div class="err">{{ error }}</div>{% endif %}
+<div class="card" style="margin-bottom:16px"><form method="post" action="/plan/generate"><button>{{ 'Regenerate plan' if plan else 'Generate my plan' }}</button>
+<span class="muted"> Uses your Claude API key ({{ 'found' if has_key else 'ANTHROPIC_API_KEY not set' }}); takes about a minute.</span></form></div>
+{% if plan %}{% if plan.assumptions %}<div class="card" style="margin-bottom:16px"><h2>Assumptions</h2><ul class="muted">{% for a in plan.assumptions %}<li>{{ a }}</li>{% endfor %}</ul></div>{% endif %}
+{% for w in weeks %}<div class="card" style="margin-bottom:12px"><h2>Week of {{ w.start }} · {{ w.theme }}</h2><p class="muted">Mini-check band: {{ w.check_band }}</p>
+{% for d in w.days %}{{ day_card(d) }}{% endfor %}</div>{% endfor %}
+{% if plan.milestones %}<div class="card"><h2>Milestones</h2><table>{% for m in plan.milestones %}<tr><td>{{ m.date }}</td><td>{{ m.rule }}</td></tr>{% endfor %}</table></div>{% endif %}
+{% if plan.contingency %}<div class="card" style="margin-top:12px"><h2>Retake contingency</h2><p class="muted">{{ plan.contingency }}</p></div>{% endif %}
+{% else %}<p class="muted">No plan yet. Generate one to fill in your schedule.</p>{% endif %}
+{% endblock %}

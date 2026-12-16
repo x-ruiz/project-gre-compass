@@ -45,13 +45,13 @@ The generator is instructed to schedule official or established prep material (E
 
 | Spec | Feature | Status |
 | :--- | :--- | :--- |
-| 01 | Local app foundation: one-command run, SQLite store, profile import and baseline seed | Approved |
-| 02 | Data entry: timed sets, error log with bulk entry, daily sessions, score report import | Approved |
-| 03 | Metrics and dashboard: score trajectory vs target band, topic accuracy, error and pacing trends, streak calendar | Approved |
-| 04 | Gamification: trophy case, XP and levels, next trophy, unlock celebration | Approved |
-| 05 | AI plan generation: uploaded profile to a validated, stored week-by-week plan | Approved |
-| 06 | Schedule UI: calendar and daily-session views filled from the plan | Approved |
-| 07 | Weekly coaching: AI reads logged data, interprets trends, proposes plan changes | Approved |
+| 01 | Local app foundation: one-command run, SQLite store, profile import and baseline seed | Implemented |
+| 02 | Data entry: timed sets, error log with bulk entry, daily sessions, score report import | Implemented |
+| 03 | Metrics and dashboard: score trajectory vs target band, topic accuracy, error and pacing trends, streak calendar | Implemented |
+| 04 | Gamification: trophy case, XP and levels, next trophy, unlock celebration | Implemented |
+| 05 | AI plan generation: uploaded profile to a validated, stored week-by-week plan | Implemented |
+| 06 | Schedule UI: calendar and daily-session views filled from the plan | Implemented |
+| 07 | Weekly coaching: AI reads logged data, interprets trends, proposes plan changes | Implemented |
 
 ## Metrics the App Tracks
 

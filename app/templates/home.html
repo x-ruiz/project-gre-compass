@@ -1,10 +1,10 @@
-{% extends "base.html" %}{% block title %}Dashboard · GRE Tool{% endblock %}
+{% extends "base.html" %}{% from "_day.html" import day_card with context %}{% block title %}Dashboard · GRE Tool{% endblock %}
 {% macro arrow(a) %}{% if a=='up' %}<span class="good">▲</span>{% elif a=='down' %}<span class="bad">▼</span>{% else %}<span class="muted">▬</span>{% endif %}{% endmacro %}
 {% block content %}
 <h1>Am I improving?</h1><p class="sub">{{ d.remaining }} days to {{ profile.test_date }} · target Quant {{ profile.target_quant_lo }}–{{ profile.target_quant_hi }}</p>
 {% if d.stale is none or d.stale >= 5 %}<div class="err">📝 {% if d.stale is none %}No scores logged yet.{% else %}No scores logged in {{ d.stale }} days.{% endif %}
 Take a timed set or mini-check and <a href="/log">log it</a> so the plan can adapt.</div>{% endif %}
-{% if today_plan %}<div class="card" style="margin-bottom:16px"><h2>Today</h2>{{ today_plan|safe }}</div>{% endif %}
+{% if today_day %}<div class="card" style="margin-bottom:16px"><h2>Today's session</h2>{{ day_card(today_day) }}</div>{% else %}<div class="card" style="margin-bottom:16px"><h2>Today</h2><p class="muted">No plan for today. <a href="/schedule">Generate or view your plan →</a></p></div>{% endif %}
 <div class="grid g3">
 <div class="card"><span class="muted">Quant (best)</span><div class="big">{{ d.scores.quant.best or '–' }}</div>
 <span class="muted">vs last week {{ arrow(d.scores.quant.vs_week) }} · vs baseline {{ arrow(d.scores.quant.vs_baseline) }} {{ '%+d' % d.scores.quant.delta_baseline }}</span></div>
