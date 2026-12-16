@@ -1,4 +1,4 @@
-{% extends "base.html" %}{% block title %}Study guide · GRE Tool{% endblock %}
+{% extends "base.html" %}{% block title %}Study guide · GRE Compass{% endblock %}
 {% block content %}
 <style>@media print{nav,.noprint,.entries{display:none!important}body{background:#fff;color:#000}.card{border:1px solid #999;background:#fff}}</style>
 <h1>Test-day sheet</h1>{% if error %}<div class="err">{{ error }}</div>{% endif %}{% if fixed %}<div class="ok">Re-assessed with your correction. Press “Update guide” at the bottom to refresh the sheet.</div>{% endif %}<p class="sub noprint">Built from your misses and lessons. <a href="/log">Upload a set</a> · <a href="/guide.md">Download markdown</a> · <a href="#" onclick="window.print();return false">Print</a></p>

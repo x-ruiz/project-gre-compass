@@ -15,7 +15,7 @@ HERE = Path(__file__).parent
 def create_app(data_dir: Path | None = None) -> FastAPI:
     data = Path(data_dir) if data_dir else config.data_dir()
     conn = db.open_db(data)  # applies migrations; refuses a newer schema
-    app = FastAPI(title="GRE Study Tool")
+    app = FastAPI(title="GRE Compass")
     app.state.conn = conn
     app.state.data_dir = data
     ai.usage_sink = lambda purpose, model, i, o: usage.record(conn, purpose, model, i, o)

@@ -6,7 +6,7 @@ from . import config, db
 
 
 def main(argv: list[str] | None = None) -> int:
-    p = argparse.ArgumentParser(prog="gre-tool", description="Local GRE study tracker")
+    p = argparse.ArgumentParser(prog="gre-compass", description="Local GRE study tracker")
     p.add_argument("--port", type=int, default=8000)
     sub = p.add_subparsers(dest="cmd")
     r = sub.add_parser("reset", help="back up, then clear the database")
@@ -18,16 +18,16 @@ def main(argv: list[str] | None = None) -> int:
     host = "127.0.0.1"  # loopback only, by design (Spec 01)
     with socket.socket() as s:
         if s.connect_ex((host, args.port)) == 0:
-            print(f"gre-tool: port {args.port} is in use; pick another with --port", file=sys.stderr)
+            print(f"gre-compass: port {args.port} is in use; pick another with --port", file=sys.stderr)
             return 1
     try:
         db.open_db(config.data_dir()).close()
     except db.SchemaTooNew as e:
-        print(f"gre-tool: {e}", file=sys.stderr)
+        print(f"gre-compass: {e}", file=sys.stderr)
         return 2
     import uvicorn
     from .main import create_app
-    print(f"GRE Study Tool → http://{host}:{args.port}")
+    print(f"GRE Compass → http://{host}:{args.port}")
     uvicorn.run(create_app(), host=host, port=args.port, log_level="warning")
     return 0
 
@@ -38,10 +38,10 @@ def _reset(args) -> int:
     conn = db.open_db(data)
     what = "logged data (profile and plan are kept)" if args.scope == "logs" else "EVERYTHING (profile, plans, logs)"
     if not args.yes and input(f"Reset {what} in {data}? A backup is written first. Type RESET to continue: ") != "RESET":
-        print("gre-tool: cancelled", file=sys.stderr)
+        print("gre-compass: cancelled", file=sys.stderr)
         return 1
     dest = db.reset(conn, data, args.scope)
-    print(f"gre-tool: reset {args.scope}. Backup: {dest}")
+    print(f"gre-compass: reset {args.scope}. Backup: {dest}")
     return 0
 
 

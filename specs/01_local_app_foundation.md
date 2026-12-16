@@ -4,7 +4,7 @@
 | :--- | :--- |
 | **Status** | `Implemented` |
 | **Owner** | Xavier Ruiz |
-| **Component** | `gre-study-tool/app` · Python 3.11+, FastAPI, Jinja2 (plain forms), SQLite |
+| **Component** | `app` · Python 3.11+, FastAPI, Jinja2 (plain forms), SQLite |
 | **Archetype / Tier** | HTTP Service (local) · Full Spec (`10–15 TCs`) |
 | **Footprint (est.)** | ~14 files · ~650 changed lines (budget: ≤ 15 files, ≤ 800 lines; excl. lockfiles/generated) |
 | **Depends On** | none |
@@ -43,7 +43,7 @@ flowchart LR
 - **Server-rendered HTML:** No Node toolchain; one Python process keeps "one command to run" honest.
 
 ### Done Looks Like
-- `uv run gre-tool` starts the app and the profile page loads at the printed local URL.
+- `uv run gre-compass` starts the app and the profile page loads at the printed local URL.
 - Importing the example profile seeds the September baseline (`TC-001`–`TC-011`).
 
 ---
@@ -102,7 +102,7 @@ flowchart LR
 ### 4.1 Data Directory
 
 ```text
-gre-study-tool/
+gre-compass/
 ├── data/            # gitignored; override with GRE_DATA_DIR
 │   └── gre.db
 └── app/
@@ -120,8 +120,8 @@ gre-study-tool/
 ### 4.3 Run Command
 
 ```bash
-uv run gre-tool            # serves http://127.0.0.1:8000
-uv run gre-tool --port 8100
+uv run gre-compass            # serves http://127.0.0.1:8000
+uv run gre-compass --port 8100
 ```
 
 ### 4.4 Profile Format (extraction rules)

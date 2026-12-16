@@ -87,7 +87,7 @@ def strict_schema(node):
 def default_client() -> ClaudeClient:
     key = os.environ.get("ANTHROPIC_API_KEY")
     if not key:
-        raise MissingKey("ANTHROPIC_API_KEY is not set; export it in the shell that runs gre-tool")
+        raise MissingKey("ANTHROPIC_API_KEY is not set; export it in the shell that runs gre-compass")
     return ClaudeClient(key)
 
 

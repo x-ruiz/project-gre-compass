@@ -78,7 +78,7 @@ def test_usage_purpose(): # TC-009
 
 
 def test_vendored_skill_matches():  # TC-010
-    src = Path(__file__).resolve().parents[3] / "playground-ai-engineering/skills/gre-study-guide/SKILL.md"
+    src = Path(__file__).resolve().parents[2] / "playground-ai-engineering/skills/gre-study-guide/SKILL.md"
     if src.exists():
         assert src.read_text() == guide.SKILL_PATH.read_text()
 

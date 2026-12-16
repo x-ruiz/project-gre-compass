@@ -1,4 +1,4 @@
-{% extends "base.html" %}{% block title %}Log · GRE Tool{% endblock %}
+{% extends "base.html" %}{% block title %}Log · GRE Compass{% endblock %}
 {% macro opts(items, sel) %}{% for t in items %}<option value="{{ t }}" {{ 'selected' if sel==t }}>{{ t.replace('_',' ') }}</option>{% endfor %}{% endmacro %}
 {% block content %}
 <h1>Log your work</h1><p class="sub">A set from the books takes ten seconds. Screenshots and messy notes work too.</p>

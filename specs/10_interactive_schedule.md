@@ -4,7 +4,7 @@
 | :--- | :--- |
 | **Status** | `Implemented` |
 | **Owner** | Xavier Ruiz |
-| **Component** | `gre-study-tool/app` · Jinja2, vanilla JavaScript, CSS |
+| **Component** | `app` · Jinja2, vanilla JavaScript, CSS |
 | **Archetype / Tier** | HTTP Service (local) · Mini-Spec (`5–10 TCs`) |
 | **Footprint (est.)** | ~5 files · ~380 changed lines (budget: ≤ 15 files, ≤ 800 lines) |
 | **Depends On** | `06`, `09` |

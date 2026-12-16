@@ -1,5 +1,5 @@
 [project]
-name = "gre-study-tool"
+name = "gre-compass"
 version = "0.1.0"
 description = "Local, AI-driven GRE prep tracker"
 requires-python = ">=3.11"
@@ -15,7 +15,7 @@ dependencies = [
 dev = ["pytest>=8", "httpx>=0.27"]
 
 [project.scripts]
-gre-tool = "app.cli:main"
+gre-compass = "app.cli:main"
 
 [build-system]
 requires = ["hatchling"]

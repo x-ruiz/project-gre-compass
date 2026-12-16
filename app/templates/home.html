@@ -1,4 +1,4 @@
-{% extends "base.html" %}{% from "_day.html" import day_card with context %}{% block title %}Dashboard · GRE Tool{% endblock %}
+{% extends "base.html" %}{% from "_day.html" import day_card with context %}{% block title %}Dashboard · GRE Compass{% endblock %}
 {% macro arrow(a) %}{% if a=='up' %}<span class="good">▲</span>{% elif a=='down' %}<span class="bad">▼</span>{% else %}<span class="muted">▬</span>{% endif %}{% endmacro %}
 {% block content %}
 <h1>Dashboard</h1><p class="sub">{{ d.remaining }} days to your test on {{ profile.test_date }} · target Quant {{ profile.target_quant_lo }}–{{ profile.target_quant_hi }}, Verbal {{ profile.target_verbal_lo }}–{{ profile.target_verbal_hi }}</p>

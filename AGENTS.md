@@ -12,7 +12,7 @@ GRE study tool: a local, AI-driven web app that tracks GRE prep and generates th
 
 | Task | Command |
 | :--- | :--- |
-| Run the app | `uv run gre-tool` (needs `ANTHROPIC_API_KEY` only for plan and coaching) |
+| Run the app | `uv run gre-compass` (needs `ANTHROPIC_API_KEY` only for plan and coaching) |
 | Tests (offline) | `uv run pytest` |
-| Reset data (backs up first) | `uv run gre-tool reset [--scope all]` |
+| Reset data (backs up first) | `uv run gre-compass reset [--scope all]` |
 | Spec lint | `python3 <playground-ai-engineering>/skills/spec-driven-development/scripts/check_spec.py specs` |

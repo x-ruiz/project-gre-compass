@@ -4,7 +4,7 @@
 | :--- | :--- |
 | **Status** | `Implemented` |
 | **Owner** | Xavier Ruiz |
-| **Component** | `gre-study-tool/app` · Python 3.11+, SQLite |
+| **Component** | `app` · Python 3.11+, SQLite |
 | **Archetype / Tier** | HTTP Service (local) · Mini-Spec (`5–10 TCs`) |
 | **Footprint (est.)** | ~4 files · ~220 changed lines (budget: ≤ 15 files, ≤ 800 lines) |
 | **Depends On** | `01` |
@@ -46,7 +46,7 @@ flowchart LR
 ## 2. Scope
 
 ### In Scope
-- `gre-tool reset` with `--scope` and `--yes`.
+- `gre-compass reset` with `--scope` and `--yes`.
 - `POST /admin/reset` with typed confirmation.
 - Consistent backup before every reset, including uploaded files.
 - Baseline re-seed after a logs-only reset.

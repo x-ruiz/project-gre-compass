@@ -1,16 +1,18 @@
-# GRE Study Tool
+# GRE Compass
+
+> Graduated from `playground-software-engineering/gre-study-tool` with history preserved (formerly "GRE Study Tool", CLI `gre-tool`).
 
 A local, AI-driven GRE prep tracker. Upload your profile markdown and the app seeds your baseline, generates a week-by-week plan, fills the schedule, tracks your timed sets, errors, and sessions, and shows a morale-first dashboard with trophies and XP. See [OVERVIEW.md](./OVERVIEW.md) for the big picture and `specs/` for the contracts.
 
 ## Run it
 
 ```bash
-cd gre-study-tool
+cd project-gre-compass
 export ANTHROPIC_API_KEY=sk-ant-...   # only needed for plan generation and weekly coaching
-uv run gre-tool                        # http://127.0.0.1:8000  (use --port N to change)
+uv run gre-compass                        # http://127.0.0.1:8000  (use --port N to change)
 ```
 
-Data lives in `gre-study-tool/data/gre.db` (gitignored; override with `GRE_DATA_DIR`). The server binds to loopback only. The only network call is the Claude API request when you generate a plan or run the weekly review. `GRE_AI_MODEL` overrides the model.
+Data lives in `data/gre.db` (gitignored; override with `GRE_DATA_DIR`). The server binds to loopback only. The only network call is the Claude API request when you generate a plan or run the weekly review. `GRE_AI_MODEL` overrides the model.
 
 ## First-day flow
 
@@ -39,7 +41,7 @@ The app owns the coaching loop, so a fresh Claude conversation is not needed; th
 ## Layout
 
 ```text
-gre-study-tool/
+gre-compass/
 ├── OVERVIEW.md   # High-level project overview (specs hold the details)
 ├── AGENTS.md     # Agent rules and commands (CLAUDE.md imports it)
 ├── app/          # FastAPI app: profile, entry, metrics, trophies, ai, coach, templates
@@ -57,7 +59,7 @@ gre-study-tool/
 
 ## Resetting
 
-`uv run gre-tool reset` (logged work only; keeps profile and plan) or `uv run gre-tool reset --scope all`. Both write a backup to `data/backups/` first. The Profile page has the same two options behind a typed `RESET` confirmation.
+`uv run gre-compass reset` (logged work only; keeps profile and plan) or `uv run gre-compass reset --scope all`. Both write a backup to `data/backups/` first. The Profile page has the same two options behind a typed `RESET` confirmation.
 
 ## Development
 

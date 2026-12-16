@@ -1,11 +1,11 @@
 ---
 name: gre-study-guide
-description: Use when the user shares GRE practice questions, graded sets, mistakes, or lessons learned and wants root-cause analysis of why they missed questions plus an ongoing test-day reference sheet. Also loaded by the gre-study-tool coach tab.
+description: Use when the user shares GRE practice questions, graded sets, mistakes, or lessons learned and wants root-cause analysis of why they missed questions plus an ongoing test-day reference sheet. Also loaded by the gre-compass coach tab.
 ---
 
 # GRE study guide
 
-Turns graded questions and the learner's own lessons into (1) root-cause entries and (2) a one-page test-day reference sheet that grows over time. Contract and app integration: `playground-software-engineering/gre-study-tool/specs/18_study_guide.md`.
+Turns graded questions and the learner's own lessons into (1) root-cause entries and (2) a one-page test-day reference sheet that grows over time. Contract and app integration: `project-gre-compass/specs/18_study_guide.md`.
 
 ## 1. Analyze each missed question
 

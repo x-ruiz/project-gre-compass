@@ -111,7 +111,7 @@ wheels = [
 ]
 
 [[package]]
-name = "gre-study-tool"
+name = "gre-compass"
 version = "0.1.0"
 source = { editable = "." }
 dependencies = [

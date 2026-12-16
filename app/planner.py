@@ -104,7 +104,7 @@ def expand_day(kind: str, focus: list) -> list[dict]:
     if kind in EXTRAS:
         blocks.append({"topic": "Review logged errors", "resource": "Your error log", "type": "review", "minutes": EXTRAS[kind],
                        "count": 0, "timed": False, "done_when": "Every miss has its cause (content, careless, time) and a one-line fix noted"})
-        blocks.append({"topic": "Log the session", "resource": "GRE Tool: Log page", "type": "review", "minutes": LOG_MINUTES,
+        blocks.append({"topic": "Log the session", "resource": "GRE Compass: Log page", "type": "review", "minutes": LOG_MINUTES,
                        "count": 0, "timed": False, "done_when": "Set, errors, and session saved (1 minute each)"})
     return blocks
 

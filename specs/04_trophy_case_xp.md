@@ -4,7 +4,7 @@
 | :--- | :--- |
 | **Status** | `Implemented` |
 | **Owner** | Xavier Ruiz |
-| **Component** | `gre-study-tool/app` · Python 3.11+, FastAPI, Jinja2, CSS animation |
+| **Component** | `app` · Python 3.11+, FastAPI, Jinja2, CSS animation |
 | **Archetype / Tier** | HTTP Service (local) · Mini-Spec (`5–10 TCs`) |
 | **Footprint (est.)** | ~7 files · ~520 changed lines (budget: ≤ 15 files, ≤ 800 lines) |
 | **Depends On** | `01`, `02`, `03` |

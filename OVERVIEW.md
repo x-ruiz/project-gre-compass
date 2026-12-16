@@ -1,4 +1,4 @@
-# GRE Study Tool: Project Overview
+# GRE Compass: Project Overview
 
 High-level picture of the project. It does not replace the specs: each feature's contract, requirements, and test cases live in `specs/`, and this file only explains why they exist and how they fit together.
 
