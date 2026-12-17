@@ -10,7 +10,7 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--port", type=int, default=8000)
     sub = p.add_subparsers(dest="cmd")
     r = sub.add_parser("reset", help="back up, then clear the database")
-    r.add_argument("--scope", choices=["logs", "all"], default="logs", help="logs keeps profile and plan; all clears everything")
+    r.add_argument("--scope", choices=["logs", "all"], default="logs", help="logs keeps the profile; all clears everything")
     r.add_argument("--email", help="with Google sign-in on: reset this account's data instead of the local data")
     r.add_argument("--yes", action="store_true", help="skip the confirmation prompt")
     args = p.parse_args(argv)
@@ -46,7 +46,7 @@ def _reset(args) -> int:
             print(f"gre-compass: no account for {args.email}", file=sys.stderr)
             return 1
     conn = db.open_db(data)
-    what = "logged data (profile and plan are kept)" if args.scope == "logs" else "EVERYTHING (profile, plans, logs)"
+    what = "logged data (the profile is kept)" if args.scope == "logs" else "EVERYTHING (profile and logs)"
     if not args.yes and input(f"Reset {what} in {data}? A backup is written first. Type RESET to continue: ") != "RESET":
         print("gre-compass: cancelled", file=sys.stderr)
         return 1
