@@ -144,3 +144,17 @@ def test_plan_job_and_usage_stay_with_account(app, sample):  # TC-012
     app.state.ai_client = lambda: PlanFake()
     a.post("/plan/generate")
     assert a.get("/plan/job").json()["status"] == "done" and b.get("/plan/job").json()["status"] == "idle"
+
+
+def test_wrong_host_redirects_to_registered_host(app):  # Spec 26 TC-001
+    r = new(app).get("/profile", headers={"host": "localhost:8000"})
+    assert r.status_code == 307 and r.headers["location"] == "http://testserver/profile"
+    assert new(app).get("/health", headers={"host": "localhost:8000"}).status_code == 200
+
+
+def test_specific_callback_messages(app):  # Spec 26 TC-002
+    c = new(app)
+    assert "cookie was missing" in c.get("/auth/callback", params={"code": "c", "state": "x"}).text
+    c.get("/auth/google")
+    assert "did not match" in c.get("/auth/callback", params={"code": "c", "state": "x"}).text
+    assert "access_denied" in c.get("/auth/callback", params={"error": "access_denied"}).text

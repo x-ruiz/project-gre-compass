@@ -70,6 +70,7 @@ The generator is instructed to schedule official or established prep material (E
 | 23 | Study guide leaves the Coach tab; lessons and rebuild live on the Guide page | Implemented |
 | 24 | Correct a wrong miss analysis and have the agent re-assess it; corrections are remembered | Implemented |
 | 25 | Google sign-in with a separate private database per account; opt-in, local mode unchanged | Implemented |
+| 26 | Sign-in host redirect and specific callback error messages | Implemented |
 
 ## Metrics the App Tracks
 

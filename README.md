@@ -60,7 +60,7 @@ gre-compass/
 ├── app/          # FastAPI app: profile, entry, metrics, trophies, ai, coach, auth, templates
 ├── examples/     # profile.example.md: a trimmed starter profile
 ├── tests/        # pytest suite (offline; AI is faked)
-├── specs/        # SDD specs 01-25
+├── specs/        # SDD specs 01-26
 └── notes/
 ```
 
