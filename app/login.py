@@ -1,6 +1,7 @@
 """Login, Google callback and logout routes plus the request gate (Spec 25)."""
 import hmac
 import secrets
+from urllib.parse import urlparse
 
 from fastapi import FastAPI, Request
 from fastapi.responses import HTMLResponse, RedirectResponse
@@ -25,6 +26,10 @@ def register(app: FastAPI, settings: auth.Settings, tenants: tenancy.Tenants, ke
         if not settings.on:
             token = tenancy.current.set(tenants.local())
         else:
+            if request.method == "GET" and not request.url.path.startswith("/health") and request.headers.get("host", "") != urlparse(settings.base_url).netloc:
+                # The sign-in cookie only works on the registered host (localhost and 127.0.0.1 differ).
+                q = f"?{request.url.query}" if request.url.query else ""
+                return RedirectResponse(settings.base_url.rstrip("/") + request.url.path + q, status_code=307)
             sess = auth.unsign(key, request.cookies.get(auth.SESSION_COOKIE))
             t = tenants.for_account(sess["sub"]) if sess and sess.get("sub") else None
             if t is None and not request.url.path.startswith(PUBLIC):
@@ -53,8 +58,14 @@ def register(app: FastAPI, settings: auth.Settings, tenants: tenancy.Tenants, ke
     @app.get("/auth/callback")
     def google_callback(request: Request, code: str = "", state: str = "", error: str = ""):
         o = auth.unsign(key, request.cookies.get(auth.OAUTH_COOKIE))
-        if not settings.on or error or not code or not o or not hmac.compare_digest(str(o.get("state", "")), state):
-            return page(request, 400, "Sign-in could not be verified. Please try again.")
+        if not settings.on:
+            return page(request, 400, "Google sign-in is not configured.")
+        if error:
+            return page(request, 400, f"Google did not complete sign-in ({error}). Please try again.")
+        if not o:
+            return page(request, 400, f"The sign-in cookie was missing or expired. Open the app at {settings.base_url} (the exact address registered with Google) and try again.")
+        if not code or not hmac.compare_digest(str(o.get("state", "")), state):
+            return page(request, 400, "Sign-in state did not match. Please start again from the login page.")
         try:
             claims = app.state.google_exchange(settings, code)
         except Exception:
