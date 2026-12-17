@@ -1,6 +1,6 @@
 # AGENTS.md
 
-GRE study tool: a local, AI-driven web app that tracks GRE prep and generates the study plan from an uploaded profile. Read `OVERVIEW.md` before planning or speccing; specs in `specs/` are the source of truth for behavior.
+GRE study tool: a local, AI-driven web app that analyzes GRE practice sets and keeps a study guide (scheduling removed, Spec 27). Read `OVERVIEW.md` before planning or speccing; specs in `specs/` are the source of truth for behavior.
 
 ## Rules
 
@@ -12,7 +12,7 @@ GRE study tool: a local, AI-driven web app that tracks GRE prep and generates th
 
 | Task | Command |
 | :--- | :--- |
-| Run the app | `uv run gre-compass` (needs `ANTHROPIC_API_KEY` only for plan and coaching) |
+| Run the app | `uv run gre-compass` (needs `ANTHROPIC_API_KEY` only for uploads, the guide and coaching) |
 | Tests (offline) | `uv run pytest` |
 | Reset data (backs up first) | `uv run gre-compass reset [--scope all] [--email you@gmail.com]` |
 | Spec lint | `python3 <playground-ai-engineering>/skills/spec-driven-development/scripts/check_spec.py specs` |

@@ -7,7 +7,7 @@ from fastapi.testclient import TestClient
 
 from app import auth
 from app.main import create_app
-from tests.helpers import FakeAI, make_plan
+from tests.helpers import FakeAI
 
 SET = auth.Settings(client_id="cid", client_secret="sec", base_url="http://testserver")
 
@@ -135,15 +135,15 @@ def test_local_mode_unchanged(tmp_path):  # TC-011
     assert (tmp_path / "gre.db").is_file()
 
 
-def test_plan_job_and_usage_stay_with_account(app, sample):  # TC-012
+def test_coach_reports_stay_with_account(app, sample):  # TC-012
     a, b = new(app), new(app)
     sign_in(app, a, who="g1")
     sign_in(app, b, who="g2")
     a.post("/profile", files={"file": ("p.md", sample)})
-    from tests.helpers import PlanFake
-    app.state.ai_client = lambda: PlanFake()
-    a.post("/plan/generate")
-    assert a.get("/plan/job").json()["status"] == "done" and b.get("/plan/job").json()["status"] == "idle"
+    app.state.ai_client = lambda: FakeAI({"improved": ["Quant 160 -> 162"], "regressed": [], "verdict": "on_track_160_162", "ask": "go",
+                                          "changes": [{"change": "more algebra", "number": "algebra 55%"}]})
+    assert a.post("/coach/weekly").status_code == 303
+    assert "On track for 160" in a.get("/coach").text and "On track for 160" not in b.get("/coach").text
 
 
 def test_wrong_host_redirects_to_registered_host(app):  # Spec 26 TC-001

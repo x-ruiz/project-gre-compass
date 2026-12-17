@@ -2,17 +2,17 @@
 
 > Graduated from `playground-software-engineering/gre-study-tool` with history preserved (formerly "GRE Study Tool", CLI `gre-tool`).
 
-A local, AI-driven GRE prep tracker. Upload your profile markdown and the app seeds your baseline, generates a week-by-week plan, fills the schedule, tracks your timed sets, errors, and sessions, and shows a morale-first dashboard with trophies and XP. See [OVERVIEW.md](./OVERVIEW.md) for the big picture and `specs/` for the contracts.
+A local, AI-driven GRE prep tracker. Upload your profile markdown and the app seeds your baseline, analyzes every practice set you upload (scores, topics, why each miss happened), keeps a test-day study guide, and shows a dashboard of where you are, why you miss, and what is going well. The schedule and AI plan were removed in Spec 27 until a more reliable approach exists. See [OVERVIEW.md](./OVERVIEW.md) for the big picture and `specs/` for the contracts.
 
 ## Run it
 
 ```bash
 cd project-gre-compass
-export ANTHROPIC_API_KEY=sk-ant-...   # only needed for plan generation and weekly coaching
+export ANTHROPIC_API_KEY=sk-ant-...   # only needed for uploads, the study guide and weekly coaching
 uv run gre-compass                        # http://127.0.0.1:8000  (use --port N to change)
 ```
 
-Data lives in `data/gre.db` (gitignored; override with `GRE_DATA_DIR`). The server binds to loopback only. The only network call is the Claude API request when you generate a plan or run the weekly review. `GRE_AI_MODEL` overrides the model.
+Data lives in `data/gre.db` (gitignored; override with `GRE_DATA_DIR`). The server binds to loopback only. The only network call is the Claude API request when you analyze an upload, update the guide or run the weekly review. `GRE_AI_MODEL` overrides the model.
 
 ## Sign in with Google (optional, separate data per account)
 
@@ -30,8 +30,8 @@ Each Google account gets its own database, uploads and backups under `data/users
 ## First-day flow
 
 1. Open the app and upload your profile on `/profile` (format below).
-2. Open `/schedule` (an interactive calendar: pick a day, work the cards, tick each finish line) and press **Generate my plan**; it runs in the background with a step counter and usually takes under a minute.
-3. Each day: mark the session done (or, if you did something else, open the day and use **I did something different**, then **Replan from tomorrow**) on the dashboard or schedule, log timed sets and errors on `/log`.
+2. Open `/log` and upload a graded set (PDF or screenshots) with any lessons you learned; review the draft and save.
+3. Watch the dashboard (accuracy, why you miss, what is going well) and keep the test-day sheet on `/guide` current.
 4. Each Sunday: open `/coach`, press **Run weekly review**, read the verdict, and accept the proposed next week.
 
 ## Profile format
@@ -43,13 +43,13 @@ Each Google account gets its own database, uploads and backups under `data/users
 | Baseline | A heading containing `Baseline` and a month and year, then `Verbal 156, Quant 160, Analytical Writing 4.0` |
 | Optional section counts | `Quant section 1: 9/12 correct` (add `2 questions left unanswered` for blanks) |
 
-Everything else in the file (schedule, constraints, goals) is passed to the plan generator as context, so keep it short: fewer tokens means a faster plan. Start from [`examples/profile.example.md`](./examples/profile.example.md).
+Everything else in the file is kept as context only. Start from [`examples/profile.example.md`](./examples/profile.example.md).
 
 ## Coaching loop
 
 The app's coach reads the week's data (scores, topic accuracy, errors, pacing, streak) and returns what improved, what regressed, a verdict (on track for 163+, on track for 160–162, or consider the retake path), and a proposed next 7 days. Every change must cite a number, and nothing changes until you press **Accept**. The dashboard nags you for new numbers when no result has been logged in 5 days.
 
-The app owns the coaching loop, so a fresh Claude conversation is not needed; the stored profile, plan, and logs carry the context.
+The app owns the coaching loop, so a fresh Claude conversation is not needed; the stored profile and logs carry the context.
 
 ## Layout
 
@@ -60,7 +60,7 @@ gre-compass/
 ├── app/          # FastAPI app: profile, entry, metrics, trophies, ai, coach, auth, templates
 ├── examples/     # profile.example.md: a trimmed starter profile
 ├── tests/        # pytest suite (offline; AI is faked)
-├── specs/        # SDD specs 01-26
+├── specs/        # SDD specs 01-27
 └── notes/
 ```
 
@@ -72,7 +72,7 @@ gre-compass/
 
 ## Resetting
 
-`uv run gre-compass reset` (logged work only; keeps profile and plan) or `uv run gre-compass reset --scope all`. Both write a backup to `data/backups/` first. The Profile page has the same two options behind a typed `RESET` confirmation.
+`uv run gre-compass reset` (logged work only; keeps the profile) or `uv run gre-compass reset --scope all`. Both write a backup to `data/backups/` first. The Profile page has the same two options behind a typed `RESET` confirmation.
 
 ## Development
 
@@ -92,3 +92,4 @@ uv run pytest      # offline test suite
 | `2026-12-16` | Spec 16: Smart Import accepts a PDF (10 MB, 30 pages); every AI call is metered and the Profile page shows an estimated cost. |
 | `2026-12-16` | Spec 13-15: database reset with backup; quick practice-set logging with a recent-work feed and per-topic results; smart import of screenshots and notes with evidence kept. |
 | `2026-12-16` | Spec 12: record what you actually did or skipped on a day and replan from tomorrow or today; past days are preserved. |
+| `2026-12-16` | Spec 27: schedule, AI plan generation and day cards removed; the coach review is analysis-only. |

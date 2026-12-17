@@ -4,7 +4,7 @@ High-level picture of the project. It does not replace the specs: each feature's
 
 ## Purpose
 
-A local-first web app that tracks one person's GRE prep and keeps them motivated until test day. It stores timed-set results, error logs, and daily sessions, shows whether scores are moving toward a target band, and rewards consistency. The app is AI-driven: when a learner uploads their profile, it generates a week-by-week plan and fills the schedule UI from it, then adjusts the plan weekly from the stored data.
+A local-first web app that tracks one person's GRE prep and keeps them motivated until test day. It stores timed-set results, error logs, and daily sessions, shows whether scores are moving toward a target band, and rewards consistency. The app is AI-driven: it analyzes uploaded practice sets, records why each question was missed, keeps a study guide, and reviews the data weekly. Scheduling was removed (Spec 27) until a reliable approach exists.
 
 ## Who It Is For
 
@@ -25,9 +25,8 @@ The tool serves one learner at a time and is driven by a markdown **profile** th
 | Deliverable | Description | Owner |
 | :--- | :--- | :--- |
 | Tracking app | Local web app: data entry, dashboard, gamification | Specs 01-04 |
-| Prep plan | Week-by-week plan through test day, generated in the app by an AI model from the uploaded profile and stored as structured data | Spec 05 |
-| Schedule UI | Calendar and daily-session views filled from the generated plan | Spec 06 |
-| Coaching loop | Weekly AI read of the logged data, trend interpretation, and plan adjustment | Spec 07 |
+| Prep plan and schedule | Removed in Spec 27 pending a more reliable design | Specs 05, 06 (superseded) |
+| Coaching loop | Weekly AI read of the logged data and trend interpretation (analysis only) | Spec 07 |
 
 The generator is instructed to schedule official or established prep material (ETS, GregMat, Manhattan Prep) and never to produce practice questions itself. AI is for planning, explanations, and error analysis.
 
@@ -71,6 +70,7 @@ The generator is instructed to schedule official or established prep material (E
 | 24 | Correct a wrong miss analysis and have the agent re-assess it; corrections are remembered | Implemented |
 | 25 | Google sign-in with a separate private database per account; opt-in, local mode unchanged | Implemented |
 | 26 | Sign-in host redirect and specific callback error messages | Implemented |
+| 27 | Remove the schedule and AI plan; the coach review becomes analysis-only | Implemented |
 
 ## Metrics the App Tracks
 

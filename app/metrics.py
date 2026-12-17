@@ -3,8 +3,6 @@ import sqlite3
 from collections import defaultdict
 from datetime import date, timedelta
 
-from . import plan_store
-
 QUANT_LIMITS = {12: 21 * 60, 15: 26 * 60}
 VERBAL_LIMITS = {12: 18 * 60, 15: 23 * 60}
 
@@ -120,7 +118,9 @@ def pacing(conn) -> list[dict]:
 
 
 def completed_dates(conn) -> set[str]:
-    return {r["date"] for r in conn.execute("SELECT date FROM study_session WHERE completed=1")}
+    """Days with a completed session or any logged work."""
+    days = {r["date"] for r in conn.execute("SELECT date FROM study_session WHERE completed=1")}
+    return days | {r["date"] for r in conn.execute("SELECT date FROM result WHERE source='entry'")}
 
 
 def streak(done: set[str], today: date) -> int:
@@ -151,9 +151,7 @@ def weekly_consistency(conn, today: date) -> dict:
     ws = date.fromisoformat(week_start(today.isoformat()))
     week = [(ws + timedelta(days=i)).isoformat() for i in range(7)]
     done = completed_dates(conn)
-    pdays = plan_store.days(plan_store.get_active(conn))
-    planned = sum(1 for d in week if pdays.get(d, {}).get("kind") not in (None, "rest")) if pdays else 7
-    return {"done": sum(1 for d in week if d in done), "planned": planned or 7}
+    return {"done": sum(1 for d in week if d in done), "planned": 7}
 
 
 def questions_answered(conn, include_seed: bool = False) -> int:

@@ -1,14 +1,11 @@
-"""Claude client and plan validation (Specs 05, 09)."""
+"""Claude client and shared AI errors."""
 import json
 import os
 import re
 import sqlite3
 from datetime import date, datetime, timedelta
 
-from . import config, plan_store
-
-KINDS = {"study", "check", "practice_test", "rest", "taper"}
-BANNED = re.compile(r"ai[- ]generated|generated (by )?(ai|chatgpt|an llm)|chatgpt|llm[- ]generated", re.I)
+from . import config
 
 
 class MissingKey(Exception):
@@ -99,77 +96,3 @@ def extract_json(text: str) -> dict:
     if i < 0 or j <= i:
         raise ValueError("no JSON object in model output")
     return json.loads(text[i:j + 1])
-
-
-def validate_day(day: dict, test_date: date) -> list[str]:
-    v = []
-    try:
-        d = date.fromisoformat(day.get("date", ""))
-    except (ValueError, TypeError):
-        return [f"day has invalid date {day.get('date')!r}"]
-    tag = d.isoformat()
-    kind = day.get("kind")
-    if kind not in KINDS:
-        v.append(f"{tag}: kind must be one of {sorted(KINDS)}")
-    mins = day.get("minutes")
-    if not isinstance(mins, int) or mins < 0:
-        v.append(f"{tag}: minutes must be a non-negative integer")
-        return v
-    if kind in ("study", "check"):
-        if d.weekday() < 5 and mins != 60:
-            v.append(f"{tag}: weekday {kind} day must be exactly 60 minutes (got {mins})")
-        elif mins > 60:
-            v.append(f"{tag}: study day over 60 minutes")
-    if kind == "practice_test" and d.weekday() < 5:
-        v.append(f"{tag}: practice tests only on weekends")
-    if kind == "practice_test" and mins > 240:
-        v.append(f"{tag}: practice test over 240 minutes")
-    if not isinstance(day.get("blocks"), list):
-        v.append(f"{tag}: blocks must be a list")
-        return v
-    mins_list = [b.get("minutes") for b in day["blocks"] if isinstance(b, dict)]
-    if mins_list and all(isinstance(m, int) for m in mins_list):  # time-boxed blocks (Spec 11)
-        total = sum(mins_list)
-        if kind in ("study", "check") and total != mins:
-            v.append(f"{tag}: blocks total {total} minutes but the day is {mins}")
-        elif kind == "practice_test" and not mins - 15 <= total <= mins:
-            v.append(f"{tag}: blocks total {total} minutes but the day is {mins}")
-        elif kind == "taper" and total > mins:
-            v.append(f"{tag}: taper blocks total {total} minutes, over {mins}")
-    for b in day["blocks"]:
-        if not isinstance(b, dict) or not str(b.get("topic", "")).strip() or not str(b.get("resource", "")).strip():
-            v.append(f"{tag}: every block needs topic and resource")
-        elif BANNED.search(str(b.get("resource", "")) + " " + str(b.get("topic", ""))):
-            v.append(f"{tag}: AI-generated practice material is not allowed")
-    return v
-
-
-def validate_plan(plan: dict, start: date, test_date: date) -> list[str]:
-    v: list[str] = []
-    if not isinstance(plan.get("weeks"), list) or not plan["weeks"]:
-        return ["weeks must be a non-empty list"]
-    seen: dict[str, int] = {}
-    pts = []
-    for w in plan["weeks"]:
-        if not isinstance(w.get("days"), list):
-            return ["each week needs a days list"]
-        for day in w["days"]:
-            v += validate_day(day, test_date)
-            seen[day.get("date")] = seen.get(day.get("date"), 0) + 1
-            if day.get("kind") == "practice_test":
-                pts.append(day.get("date"))
-    d = start
-    while d <= test_date:
-        n = seen.get(d.isoformat(), 0)
-        if n != 1:
-            v.append(f"{d.isoformat()}: must appear exactly once (found {n})")
-        d += timedelta(days=1)
-    good = [p for p in pts if p and date.fromisoformat(p) < test_date - timedelta(days=3)]
-    if len(good) < 2:
-        v.append("need at least two practice tests before the test date, none in the final 3 days")
-    if any(p and date.fromisoformat(p) >= test_date - timedelta(days=3) for p in pts):
-        v.append("no practice test in the final 3 days")
-    for k in ("assumptions", "milestones", "contingency"):
-        if k not in plan:
-            v.append(f"missing {k}")
-    return v
