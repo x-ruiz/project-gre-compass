@@ -119,6 +119,17 @@ def register(app: FastAPI) -> None:
         guide.delete_entry(conn, eid)
         return RedirectResponse("/guide", status_code=303)
 
+    @app.get("/sets", response_class=HTMLResponse)
+    def sets_page(request: Request):
+        return render(request, "sets.html", groups=metrics.grouped_cards(conn))
+
+    @app.get("/sets/{rid}", response_class=HTMLResponse)
+    def set_page(request: Request, rid: int):
+        s = metrics.set_breakdown(conn, rid)
+        if s is None:
+            return RedirectResponse("/sets", status_code=303)
+        return render(request, "set.html", s=s, cause_colors=charts.CAUSE_COLORS, causes=entry.CAUSES)
+
     @app.get("/trophies", response_class=HTMLResponse)
     def trophy_page(request: Request):
         items = trophies.case(conn)

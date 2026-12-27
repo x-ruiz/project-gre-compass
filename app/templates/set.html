@@ -1,0 +1,41 @@
+{% extends "base.html" %}{% block title %}{{ s.label }} · GRE Compass{% endblock %}
+{% block hero %}<header class="hero"><span class="eyebrow">{{ s.group }} · {{ s.date }}{% if s.baseline %} · baseline{% endif %}</span><h1>{{ s.label }}</h1>
+<p class="sub">{% if s.pct is not none %}{{ s.correct }} of {{ s.total }} correct, {{ s.pct }}%.{% else %}No question counts recorded.{% endif %}</p>
+<p class="cta"><a class="more" href="/sets">All sets</a></p></header>{% endblock %}
+{% block content %}
+<div class="grid g3 tiles">
+<div class="tile"><span class="eyebrow">Score</span><div class="fig">{{ s.pct if s.pct is not none else '–' }}{% if s.pct is not none %}%{% endif %}</div><p class="muted">{{ s.correct }}/{{ s.total }}{% if s.unanswered %} · {{ s.unanswered }} left blank{% endif %}</p></div>
+<div class="tile"><span class="eyebrow">Time</span><div class="fig">{% if s.minutes %}{{ s.minutes }} min{% else %}–{% endif %}</div><p class="muted">{% if s.sec_per_q %}{{ s.sec_per_q }} seconds per question{% else %}No timing recorded.{% endif %}</p></div>
+<div class="tile"><span class="eyebrow">{% if s.scaled %}Scaled scores{% else %}Misses{% endif %}</span>
+{% if s.scaled %}<div class="fig">{% for k,v in s.scaled.items() %}{{ k[0]|upper }} {{ v }}{{ ' · ' if not loop.last }}{% endfor %}</div><p class="muted">From the full test.</p>
+{% else %}<div class="fig">{{ s.misses|length }}</div><p class="muted">{{ 'analyzed with a reason each' if s.misses else 'No analyzed misses.' }}</p>{% endif %}</div></div>
+
+{% if s.sections %}<div class="tile wide" style="margin-top:16px"><h2>By section</h2>
+<table><tr><th>Section</th><th>Correct</th><th>Blank</th><th>Time</th><th style="width:34%">Accuracy</th></tr>
+{% for x in s.sections %}<tr><td><b>{{ x.name }}</b></td><td>{{ x.correct }}/{{ x.total }}</td><td>{{ x.unanswered or '–' }}</td><td>{{ (x.minutes ~ ' min') if x.minutes else '–' }}</td>
+<td><div class="bar"><i style="width:{{ x.pct or 0 }}%"></i></div><span class="muted" style="font-size:12px">{{ x.pct if x.pct is not none else '–' }}%</span></td></tr>{% endfor %}</table></div>{% endif %}
+
+{% if not s.topics and not s.misses %}<div class="tile wide" style="margin-top:16px"><h2>No question-level data</h2>
+<p class="muted">This set only has section totals{% if s.baseline %} from your profile{% endif %}. For the topic distribution and why each question was missed, <a href="/log">upload the graded work</a>{% if s.baseline %} for this diagnostic{% endif %}.</p></div>{% endif %}
+
+<div class="grid g2" style="margin-top:16px">
+{% if s.topics %}<div class="tile wide"><h2>Topic distribution</h2><p class="muted" style="margin-top:0">Share of the set's questions and accuracy per topic.</p>
+{% for t in s.topics|sort(attribute='total', reverse=True) %}<div style="margin:10px 0"><div style="display:flex;justify-content:space-between"><span>{{ t.topic|title }} <span class="muted">· {{ t.share }}% of questions</span></span><span class="muted">{{ t.correct }}/{{ t.total }} · {{ t.pct }}%</span></div>
+<div class="bar"><i style="width:{{ t.pct }}%"></i></div></div>{% endfor %}</div>{% endif %}
+{% if s.cause_dist %}<div class="tile wide"><h2>Why questions were missed</h2>
+{% for c in s.cause_dist %}<div style="margin:10px 0"><div style="display:flex;justify-content:space-between"><span><b style="color:{{ cause_colors[c.cause] }}">■</b> {{ c.label }}</span><span class="muted">{{ c.n }} · {{ c.pct }}%</span></div>
+<div class="bar"><i style="width:{{ c.pct }}%;background:{{ cause_colors[c.cause] }}"></i></div></div>{% endfor %}</div>{% endif %}</div>
+
+{% if s.strip %}<div class="tile wide" style="margin-top:16px"><h2>Where you missed</h2><div style="display:flex;flex-wrap:wrap;gap:4px">
+{% for c in s.strip %}<span title="{{ 'Q' ~ c.n ~ ': ' ~ c.miss.label if c.miss else 'Q' ~ c.n }}" style="width:28px;height:28px;border-radius:7px;display:inline-flex;align-items:center;justify-content:center;font-size:11px;{% if c.miss %}background:{{ cause_colors[c.miss.cause] }};color:#000;font-weight:700{% else %}background:#2c2c2e;color:#86868b{% endif %}">{{ c.n }}</span>{% endfor %}</div>
+<p class="muted" style="margin-top:8px">Coloured squares are misses, coloured by cause.</p></div>{% endif %}
+
+{% if s.misses %}<div class="tile wide" style="margin-top:16px"><h2>Each miss</h2>
+{% for m in s.misses %}<div class="bcard"><h3>{% if m.number %}Q{{ m.number }}{% elif m.ref %}{{ m.ref }}{% else %}Miss{% endif %} <span class="muted" style="font-size:12px">· {{ m.topic }}</span> <span class="chip"><b style="color:{{ cause_colors[m.cause] }}">■</b> {{ m.label }}</span></h3>
+{% if m.what %}<p class="muted" style="margin:6px 0">{{ m.what }}</p>{% endif %}{% if m.deep %}<p style="margin:6px 0"><b>Underlying reason:</b> {{ m.deep }}</p>{% endif %}
+{% if m.rule %}<p style="margin:6px 0"><b>Next time:</b> {{ m.rule }}</p>{% endif %}{% if m.gid %}<a class="chip" href="/guide#entries">Wrong? Correct it</a>{% endif %}</div>{% endfor %}</div>{% endif %}
+
+{% if s.tips %}<div class="tile wide" style="margin-top:16px"><h2>⏱ Faster methods</h2>{% for t in s.tips %}<p><b>{{ t.question_ref }}</b>: {{ t.faster_way }} <span class="muted">(~{{ t.seconds_saved }} s)</span></p>{% endfor %}</div>{% endif %}
+{% if s.work or s.questions %}<div class="tile wide" style="margin-top:16px"><h2>Files</h2><div class="chips">
+{% for w in s.work %}<a class="chip" href="/uploads/{{ w }}" target="_blank">📄 Graded work</a>{% endfor %}{% for q in s.questions %}<a class="chip" href="/uploads/{{ q }}" target="_blank">📘 Questions</a>{% endfor %}</div></div>{% endif %}
+{% endblock %}

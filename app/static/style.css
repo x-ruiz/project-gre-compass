@@ -91,3 +91,8 @@ nav.gnav .brand:hover{text-decoration:none}nav.gnav .brand img{border-radius:7px
 nav.gnav .links{display:flex;align-items:center;gap:2px;overflow-x:auto;scrollbar-width:none}nav.gnav .links::-webkit-scrollbar{display:none}
 nav.gnav .links a{white-space:nowrap;font-size:13px}button.link{margin-left:8px;white-space:nowrap}
 @media(max-width:700px){nav.gnav .brand{font-size:17px}nav.gnav .brand img{width:24px;height:24px}}
+/* sets tab (Spec 35) */
+.sgroup{margin-top:32px}.gh{font-size:28px;letter-spacing:-.03em;margin:0 0 16px}.gh .muted{font-size:17px;font-weight:400;margin-left:6px}
+a.setcard{color:var(--text);transition:background .2s,transform .2s}a.setcard:hover{background:#242426;text-decoration:none;transform:translateY(-2px)}
+.setcard h3{margin:0 0 4px;font-size:19px;letter-spacing:-.02em}.setcard .fig{margin:8px 0 6px}.setcard .bar{margin:10px 0 14px}.setcard .more{margin-top:auto}
+.setcard .fig.good{color:var(--good)}.setcard .fig.warn{color:var(--warn)}.setcard .fig.bad{color:var(--bad)}
