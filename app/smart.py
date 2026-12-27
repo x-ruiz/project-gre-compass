@@ -242,7 +242,7 @@ def build_clean(form: dict, i: int) -> dict:
         if t["correct"] > t["total"]:
             raise entry.EntryError({"topics": f"{t['topic']}: correct cannot exceed total"})
     if sum(t["total"] for t in topics) > clean["sections"][0]["total"]:
-        raise entry.EntryError({"topics": "topic totals exceed the set total"})
+        raise entry.EntryError({"topics": f"topic totals ({sum(t['total'] for t in topics)}) exceed the set total ({clean['sections'][0]['total']}); fix the topic rows or clear them"})
     clean["topic_results"] = topics
     clean["errors"] = entry.parse_shorthand(g("errors")) if g("errors") else []
     return clean

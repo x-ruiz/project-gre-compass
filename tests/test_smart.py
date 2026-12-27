@@ -25,7 +25,7 @@ def test_upload_stores_evidence_and_shows_draft(seeded):  # TC-001
     fake = FakeAI(OUT)
     use(seeded, fake)
     r = upload(seeded)
-    assert r.status_code == 200 and "Review what was found" in r.text and "OG Quant PS 3" in r.text
+    assert r.status_code == 200 and "Check what was found" in r.text and "OG Quant PS 3" in r.text
     assert len(fake.images) == 1 and fake.images[0][0] == "image/png"
     c = conn_of(seeded)
     art = c.execute("SELECT * FROM artifact").fetchone()
@@ -43,7 +43,7 @@ def test_review_lists_every_set(seeded):  # TC-003
     two = {"sets": [SET, {**SET, "source": "OG Verbal PS 1", "section": "verbal"}], "insights": []}
     use(seeded, FakeAI(two))
     html = upload(seeded).text
-    assert "OG Verbal PS 1" in html and html.count("Keep this set") == 2
+    assert "OG Verbal PS 1" in html and html.count("Save this set") == 2
 
 
 def save_form(aid, **kw):

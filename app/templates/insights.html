@@ -1,6 +1,31 @@
 {% extends "base.html" %}{% block title %}Insights · GRE Compass{% endblock %}
 {% block content %}
-<h1>Insights</h1><p class="sub">Where and why mistakes happen. Findings appear once there is enough data to trust them.</p>
+<h1>Insights</h1><p class="sub">Why you miss questions, set by set and across all sets. Findings appear once there is enough data to trust them.</p>
+<p><a class="chip {{ 'good' if view=='sets' }}" href="/insights?view=sets">By set</a> <a class="chip {{ 'good' if view=='all' }}" href="/insights">All sets</a></p>
+{% if view == 'sets' %}
+{% if not sets %}<div class="card"><p class="muted">No sets yet. <a href="/log">Upload one</a> and the analysis of each question you missed appears here.</p></div>{% else %}
+<div class="sched"><div class="card"><h2>Your sets</h2>
+{% for x in sets %}<a href="/insights?view=sets&set={{ x.id }}" style="display:block;padding:8px;border-radius:8px;margin:4px 0;text-decoration:none;{{ 'background:var(--card2,#1f1f2b);' if s and s.id==x.id }}">
+<b>{{ x.label }}</b><br><span class="muted" style="font-size:12px">{{ x.date }} · {{ x.correct }}/{{ x.total }}{% if x.pct is not none %} · {{ x.pct }}%{% endif %}</span></a>{% endfor %}</div>
+{% if s %}<div>
+<div class="card"><h2>{{ s.label }}</h2><div class="chips"><span class="chip">{{ s.date }}</span><span class="chip">{{ s.type.replace('_',' ') }}</span>
+<span class="chip {{ 'good' if s.pct is not none and s.pct>=80 else ('warn' if s.pct is not none and s.pct>=60 else 'bad') }}">{{ s.correct }}/{{ s.total }}{% if s.pct is not none %} · {{ s.pct }}%{% endif %}</span>
+{% if s.minutes %}<span class="chip">{{ s.minutes }} min</span>{% endif %}{% if s.sec_per_q %}<span class="chip">{{ s.sec_per_q }} s/question</span>{% endif %}
+{% for t in s.topics %}<span class="chip">{{ t.topic }} {{ t.correct }}/{{ t.total }}</span>{% endfor %}</div>
+{% for w in s.work %}<a class="chip" href="/uploads/{{ w }}" target="_blank">📄 Graded work</a> {% endfor %}{% for q in s.questions %}<a class="chip" href="/uploads/{{ q }}" target="_blank">📘 Questions</a> {% endfor %}
+{% if s.strip %}<h2 style="margin-top:16px">Where you missed</h2><div style="display:flex;flex-wrap:wrap;gap:4px">
+{% for c in s.strip %}<span title="{{ 'Q' ~ c.n ~ ': ' ~ c.miss.label if c.miss else 'Q' ~ c.n }}" style="width:26px;height:26px;border-radius:6px;display:inline-flex;align-items:center;justify-content:center;font-size:11px;{% if c.miss %}background:{{ cause_colors[c.miss.cause] }};color:#09090B;font-weight:700{% else %}background:#27272A;color:#A1A1AA{% endif %}">{{ c.n }}</span>{% endfor %}</div>
+<p class="muted" style="margin-top:6px">Coloured squares are misses, coloured by cause. {% for k, c in cause_colors.items() %}<span class="chip"><b style="color:{{ c }}">■</b> {{ causes[k][0] }}</span> {% endfor %}</p>
+{% elif s.misses %}<p class="muted" style="margin-top:12px">Question numbers were not recorded for this set, so there is no position view.</p>{% endif %}</div>
+<div class="card" style="margin-top:16px"><h2>Why each miss happened</h2>
+{% if not s.misses %}<p class="muted">No analyzed misses for this set.</p>{% endif %}
+{% for m in s.misses %}<div class="bcard" style="margin-top:8px"><div class="top"><div style="flex:1"><h3>{% if m.number %}Q{{ m.number }}{% elif m.ref %}{{ m.ref }}{% else %}Miss{% endif %} <span class="muted" style="font-size:12px">· {{ m.topic }}</span> <span class="chip"><b style="color:{{ cause_colors[m.cause] }}">■</b> {{ m.label }}</span></h3>
+{% if m.what %}<p class="muted" style="margin:4px 0">{{ m.what }}</p>{% endif %}{% if m.deep %}<p style="margin:4px 0"><b>Underlying reason:</b> {{ m.deep }}</p>{% endif %}
+{% if m.rule %}<p style="margin:4px 0"><b>Next time:</b> {{ m.rule }}</p>{% endif %}</div>
+{% if m.gid %}<a class="chip" href="/guide#entries" title="Correct this analysis on the Guide page">Wrong? Correct it</a>{% endif %}</div></div>{% endfor %}</div>
+{% if s.tips %}<div class="card" style="margin-top:16px"><h2>⏱ Faster methods</h2>{% for t in s.tips %}<p><b>{{ t.question_ref }}</b>: {{ t.faster_way }} <span class="muted">(~{{ t.seconds_saved }} s)</span></p>{% endfor %}</div>{% endif %}
+</div>{% endif %}</div>{% endif %}
+{% else %}
 {% if d.notes %}<div class="card" style="margin-bottom:16px"><h2>What stands out</h2>{% for n in d.notes %}<p>💡 {{ n }}</p>{% endfor %}</div>{% endif %}
 <div class="grid g2">
 <div class="card"><h2>Misses by position in the set</h2>
@@ -22,4 +47,5 @@
 {% if d.b2b.pct is none %}<p class="muted">No numbered misses yet.</p>{% else %}<p style="font-size:28px;margin:0">{{ d.b2b.pct }}%</p>
 <p class="muted">of {{ d.b2b.misses }} numbered misses sit next to another miss.{% if d.b2b.misses < 5 %} Too few to read much into.{% endif %}</p>{% endif %}</div>
 </div>
+{% endif %}
 {% endblock %}

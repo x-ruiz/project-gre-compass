@@ -19,7 +19,7 @@ def test_pdf_accepted_and_sent_once(seeded):  # TC-001
     fake = FakeAI(OUT)
     use(seeded, fake)
     r = pdf_upload(seeded)
-    assert r.status_code == 200 and "Review what was found" in r.text
+    assert r.status_code == 200 and "Check what was found" in r.text
     assert fake.images[0][0] == "application/pdf" and base64.b64decode(fake.images[0][1]) == PDF
 
 

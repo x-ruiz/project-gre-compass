@@ -44,6 +44,16 @@ def validate(out: dict) -> list[str]:
     return v
 
 
+def fix_topics(out: dict) -> None:
+    """Clear a topic breakdown that cannot fit its set instead of blocking the upload (Spec 30)."""
+    for s in out.get("sets", []):
+        ts = s.get("topics") or []
+        total = int(s.get("total") or 0)
+        if ts and (sum(int(t.get("total") or 0) for t in ts) > total or any(int(t.get("correct") or 0) > int(t.get("total") or 0) for t in ts)):
+            s["topics"] = []
+            out.setdefault("insights", []).append(f"Topic counts for {s.get('source') or 'a set'} did not add up and were left blank; fill them in if you want topic stats.")
+
+
 def create_draft(conn: sqlite3.Connection, data_dir: Path, client, text: str, lessons: str, files: list[bytes],
                  question_files: list[bytes] = ()) -> tuple[int, dict]:
     images, saved = smart.read_files([*files, *question_files])  # one cap and one set of limits for both groups
@@ -70,6 +80,7 @@ def create_draft(conn: sqlite3.Connection, data_dir: Path, client, text: str, le
             break
     else:
         raise ai.PlanInvalid(problems)
+    fix_topics(out)
     out["lessons_typed"] = [x.strip() for x in lessons.splitlines() if x.strip()][:50]
     return smart.store_draft(conn, data_dir, out, text, saved[:n], saved[n:]), out
 
