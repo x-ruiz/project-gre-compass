@@ -1,0 +1,13 @@
+{% extends "base.html" %}{% block title %}Sets · GRE Compass{% endblock %}
+{% block hero %}<header class="hero"><h1>Your sets.</h1><p class="sub">Every set you have logged, grouped by what it covers. Open one for the full breakdown.</p>
+<p class="cta"><a class="btn" href="/log">Upload a set</a></p></header>{% endblock %}
+{% block content %}
+{% if not groups %}<div class="tile wide"><p class="muted">No sets yet. <a href="/log">Upload one</a> and it appears here.</p></div>{% endif %}
+{% for g in groups %}<section class="sgroup"><h2 class="gh">{{ g.name }} <span class="muted">{{ g.cards|length }}</span></h2>
+<div class="grid g3">{% for c in g.cards %}
+<a class="tile setcard" href="/sets/{{ c.id }}"><span class="eyebrow">{{ c.date }} · {{ c.type.replace('_',' ') }}{% if c.baseline %} · baseline{% endif %}</span>
+<h3>{{ c.label }}</h3>
+<div class="fig {{ 'good' if c.pct is not none and c.pct>=80 else ('warn' if c.pct is not none and c.pct>=60 else 'bad') if c.pct is not none else '' }}">{% if c.pct is not none %}{{ c.pct }}%{% else %}–{% endif %}</div>
+<p class="muted">{{ c.correct }}/{{ c.total }} correct{% if c.misses %} · {{ c.misses }} miss{{ 'es' if c.misses != 1 }} analyzed{% endif %}</p>
+<div class="bar" style="width:100%"><i style="width:{{ c.pct or 0 }}%"></i></div><span class="more">Full breakdown</span></a>{% endfor %}</div></section>{% endfor %}
+{% endblock %}

@@ -360,9 +360,9 @@ def set_list(conn) -> list[dict]:
     return out
 
 
-def set_detail(conn, rid: int) -> dict | None:
+def set_detail(conn, rid: int, with_seed: bool = False) -> dict | None:
     from .entry import CAUSES
-    r = conn.execute("SELECT * FROM result WHERE id=? AND source='entry'", (rid,)).fetchone()
+    r = conn.execute("SELECT * FROM result WHERE id=? AND source IN ('entry'" + (",'seed'" if with_seed else "") + ")", (rid,)).fetchone()
     if r is None:
         return None
     secs = conn.execute("SELECT * FROM section_result WHERE result_id=?", (rid,)).fetchall()
@@ -386,3 +386,59 @@ def set_detail(conn, rid: int) -> dict | None:
             "pct": round(100 * correct / total) if total else None, "minutes": round(seconds / 60) if seconds else None,
             "sec_per_q": round(seconds / total) if seconds and total else None, "misses": misses, "strip": strip, "tips": tips, "topics": topics,
             "work": names("path"), "questions": names("question_path"), "numbered": len(marks)}
+
+
+GROUPS = ["Tests and diagnostics", "Quant", "Verbal", "Mixed"]
+
+
+def set_group(rtype: str, sections: set[str]) -> str:
+    if rtype in ("practice_test", "diagnostic"):
+        return GROUPS[0]
+    if sections == {"quant"}:
+        return GROUPS[1]
+    if sections == {"verbal"}:
+        return GROUPS[2]
+    return GROUPS[3]
+
+
+def set_cards(conn) -> list[dict]:
+    """Every logged set, seed baseline included, newest first, each tagged with its group."""
+    out = []
+    for r in conn.execute("SELECT * FROM result ORDER BY date DESC, id DESC LIMIT 200"):
+        secs = conn.execute("SELECT * FROM section_result WHERE result_id=?", (r["id"],)).fetchall()
+        total = sum(s["total"] or 0 for s in secs)
+        correct = sum(s["correct"] or 0 for s in secs)
+        misses = conn.execute("SELECT COUNT(*) FROM error_entry WHERE result_id=?", (r["id"],)).fetchone()[0]
+        out.append({"id": r["id"], "date": r["date"], "type": r["type"], "label": r["label"] or r["type"].replace("_", " ").title(),
+                    "baseline": r["source"] == "seed", "correct": correct, "total": total, "pct": round(100 * correct / total) if total else None,
+                    "misses": misses, "group": set_group(r["type"], {s["section"] for s in secs})})
+    return out
+
+
+def grouped_cards(conn) -> list[dict]:
+    cards = set_cards(conn)
+    return [{"name": g, "cards": [c for c in cards if c["group"] == g]} for g in GROUPS if any(c["group"] == g for c in cards)]
+
+
+def set_breakdown(conn, rid: int) -> dict | None:
+    """The per-set detail plus the section split, scaled scores and the topic and cause distributions."""
+    d = set_detail(conn, rid, with_seed=True)
+    if d is None:
+        return None
+    r = conn.execute("SELECT * FROM result WHERE id=?", (rid,)).fetchone()
+    d["baseline"] = r["source"] == "seed"
+    d["scaled"] = {k: r["scaled_" + k] for k in ("quant", "verbal", "writing") if r["scaled_" + k] is not None}
+    d["sections"] = [{"name": f"{s['section'].capitalize()} {s['n']}", "correct": s["correct"], "total": s["total"], "unanswered": s["unanswered"],
+                      "pct": round(100 * s["correct"] / s["total"]) if s["total"] else None, "minutes": round(s["seconds"] / 60) if s["seconds"] else None}
+                     for s in conn.execute("SELECT * FROM section_result WHERE result_id=? ORDER BY section DESC, n", (rid,))]
+    d["unanswered"] = sum(s["unanswered"] or 0 for s in d["sections"])
+    for t in d["topics"]:
+        t["pct"] = round(100 * t["correct"] / t["total"]) if t["total"] else 0
+        t["share"] = round(100 * t["total"] / d["total"]) if d["total"] else 0
+    counts: dict[str, dict] = {}
+    for m in d["misses"]:
+        c = counts.setdefault(m["cause"], {"cause": m["cause"], "label": m["label"], "n": 0})
+        c["n"] += 1
+    d["cause_dist"] = sorted(({**c, "pct": round(100 * c["n"] / len(d["misses"]))} for c in counts.values()), key=lambda c: -c["n"])
+    d["group"] = set_group(r["type"], {s["section"] for s in conn.execute("SELECT section FROM section_result WHERE result_id=?", (rid,))})
+    return d

@@ -1,14 +1,14 @@
 <!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>{% block title %}GRE Compass{% endblock %}</title><link rel="icon" href="/static/logo.svg" type="image/svg+xml"><link rel="stylesheet" href="/static/style.css?v=34">{% block head %}{% endblock %}</head>
+<title>{% block title %}GRE Compass{% endblock %}</title><link rel="icon" href="/static/logo.svg" type="image/svg+xml"><link rel="stylesheet" href="/static/style.css?v=35">{% block head %}{% endblock %}</head>
 <body>
-{% set navitems=[("/","Dashboard"),("/log","Log"),("/insights","Insights"),("/trophies","Trophies"),("/guide","Guide"),("/coach","Coach"),("/profile","Profile")] %}
+{% set navitems=[("/","Dashboard"),("/log","Log"),("/sets","Sets"),("/insights","Insights"),("/trophies","Trophies"),("/guide","Guide"),("/coach","Coach"),("/profile","Profile")] %}
 <nav class="gnav"><a class="brand" href="/"><img src="/static/logo.svg" alt="" width="28" height="28">GRE Compass</a>
-<span class="links">{% for href,label in navitems %}<a href="{{ href }}" class="{{ 'on' if path==href else '' }}">{{ label }}</a>{% endfor %}
+<span class="links">{% for href,label in navitems %}<a href="{{ href }}" class="{{ 'on' if path==href or (href!='/' and path.startswith(href ~ '/')) else '' }}">{{ label }}</a>{% endfor %}
 {% if user %}<form method="post" action="/auth/logout" style="display:inline"><button class="link" title="{{ user.email }}">Sign out</button></form>{% endif %}</span></nav>
 {% block hero %}{% endblock %}
 <main><div class="wrap">{% block content %}{% endblock %}</div></main>
 <footer class="foot"><div class="wrap"><div class="fcols">
-<div><h4>Explore</h4><a href="/">Dashboard</a><a href="/log">Log</a><a href="/insights">Insights</a><a href="/trophies">Trophies</a></div>
+<div><h4>Explore</h4><a href="/">Dashboard</a><a href="/log">Log</a><a href="/sets">Sets</a><a href="/insights">Insights</a><a href="/trophies">Trophies</a></div>
 <div><h4>Study</h4><a href="/guide">Guide</a><a href="/guide.md">Download markdown</a><a href="/coach">Weekly coach</a></div>
 <div><h4>Account</h4><a href="/profile">Profile and reset</a>{% if user %}<span class="muted">{{ user.email }}</span>{% endif %}</div></div>
 <p class="fine">GRE Compass runs on your machine. Your practice data stays in your local database.</p></div></footer>
