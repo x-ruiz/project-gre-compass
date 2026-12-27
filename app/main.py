@@ -150,7 +150,16 @@ def create_app(data_dir: Path | None = None, settings: auth.Settings | None = No
             return render(request, "log.html", status=422, **log_ctx(errors=e.errors))
         return RedirectResponse("/log?ok=Entry+deleted", status_code=303)
 
+    def _topic_rows(x) -> list[dict]:
+        if isinstance(x, str):
+            try:
+                return smart.parse_topic_lines(x)
+            except entry.EntryError:
+                return []
+        return [{"topic": t["topic"], "correct": t["correct"], "total": t["total"]} for t in x or []]
+
     def _draft(aid: int, out: dict) -> dict:
+        out = {**out, "sets": [{**s, "topics": _topic_rows(s.get("topics"))} for s in out["sets"]]}
         return {"id": aid, "sets": out["sets"], "insights": out.get("insights", []), "tips": out.get("tips", []),
                 "lessons": [*out.get("lessons_typed", []), *out.get("lessons_found", [])]}
 
@@ -184,6 +193,13 @@ def create_app(data_dir: Path | None = None, settings: auth.Settings | None = No
         for i in range(n):
             if not form.get(f"s{i}_keep"):
                 continue
+            rows = []
+            for k in range(int(form.get(f"s{i}_nt", 0) or 0)):
+                t = (form.get(f"s{i}_t{k}_topic") or "").strip()
+                if t:
+                    rows.append(f"{t} {(form.get(f's{i}_t{k}_correct') or '0').strip()}/{(form.get(f's{i}_t{k}_total') or '0').strip()}")
+            if form.get(f"s{i}_nt") is not None:
+                form[f"s{i}_topics"] = "\n".join(rows)
             try:
                 c = smart.build_clean(form, i)
                 ms = upload.misses_from_form(form, i)
@@ -195,7 +211,8 @@ def create_app(data_dir: Path | None = None, settings: auth.Settings | None = No
             except entry.EntryError as e:
                 errs.update({f"set {i + 1} {k}": v for k, v in e.errors.items()})
         if errs or not cleans:
-            sets = [{**{k: form.get(f"s{i}_{k}", "") for k in ("source", "date", "section", "kind", "total", "correct", "unanswered", "minutes", "topics", "errors")},
+            sets = [{**{k: form.get(f"s{i}_{k}", "") for k in ("source", "date", "section", "kind", "total", "correct", "unanswered", "minutes", "errors")},
+                     "topics": _topic_rows(form.get(f"s{i}_topics", "")),
                      "misses": [{k2: form.get(f"s{i}_m{j}_{k}", "") for k2, k in (("question_ref", "ref"), ("question_number", "qn"), ("topic", "topic"), ("cause", "cause"), ("what_happened", "what"),
                                 ("deep_cause", "deep"), ("pattern", "pattern"), ("trigger", "trigger"), ("rule", "rule"))}
                                 for j in range(int(form.get(f"s{i}_nm", 0) or 0))]} for i in range(n)]

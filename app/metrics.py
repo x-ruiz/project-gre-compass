@@ -347,3 +347,42 @@ def insights(conn) -> dict:
         notes.append(f"Sets within the time budget score {w['pct']}% versus {o['pct']}% when over it.")
     return {"position": pos, "b2b": b2b, "timed": tm, "pace": pace, "topic_causes": tc, "notes": notes,
             "enough_position": pos["misses"] >= MIN_POSITION}
+
+
+# ---- Spec 30: one set at a time --------------------------------------------------------------
+
+def set_list(conn) -> list[dict]:
+    out = []
+    for r in conn.execute("SELECT r.id, r.date, r.type, r.label FROM result r WHERE r.source='entry' ORDER BY r.date DESC, r.id DESC LIMIT 60"):
+        s = conn.execute("SELECT COALESCE(SUM(correct),0) c, COALESCE(SUM(total),0) n FROM section_result WHERE result_id=?", (r["id"],)).fetchone()
+        out.append({"id": r["id"], "date": r["date"], "type": r["type"], "label": r["label"] or r["type"].replace("_", " ").title(),
+                    "correct": s["c"], "total": s["n"], "pct": round(100 * s["c"] / s["n"]) if s["n"] else None})
+    return out
+
+
+def set_detail(conn, rid: int) -> dict | None:
+    from .entry import CAUSES
+    r = conn.execute("SELECT * FROM result WHERE id=? AND source='entry'", (rid,)).fetchone()
+    if r is None:
+        return None
+    secs = conn.execute("SELECT * FROM section_result WHERE result_id=?", (rid,)).fetchall()
+    total = sum(s["total"] or 0 for s in secs)
+    correct = sum(s["correct"] or 0 for s in secs)
+    seconds = sum(s["seconds"] or 0 for s in secs)
+    misses = []
+    for e in conn.execute("SELECT e.*, g.question_ref, g.what_happened, g.deep_cause, g.pattern, g.rule, g.id AS gid FROM error_entry e"
+                          " LEFT JOIN guide_entry g ON g.id=e.guide_entry_id WHERE e.result_id=? ORDER BY COALESCE(e.q_number, 9999), e.id", (rid,)):
+        c = _cause_of(e)
+        misses.append({"number": e["q_number"], "ref": e["question_ref"], "topic": e["topic"], "cause": c, "label": CAUSES[c][0],
+                       "what": e["what_happened"], "deep": e["deep_cause"], "pattern": e["pattern"], "rule": e["rule"], "gid": e["gid"]})
+    size = max([e["q_total"] or 0 for e in conn.execute("SELECT q_total FROM error_entry WHERE result_id=?", (rid,))] + [0]) or total
+    marks = {m["number"]: m for m in misses if m["number"] and size and m["number"] <= size}
+    strip = [{"n": q, "miss": marks.get(q)} for q in range(1, size + 1)] if marks else []
+    tips = [dict(t) for t in conn.execute("SELECT * FROM guide_tip WHERE result_id=? ORDER BY seconds_saved DESC", (rid,))]
+    art = conn.execute("SELECT path, question_path FROM artifact WHERE result_id=?", (rid,)).fetchall()
+    names = lambda col: sorted({n for a in art for n in (a[col] or "").split("\n") if n})
+    topics = [dict(t) for t in conn.execute("SELECT topic, correct, total FROM topic_result WHERE result_id=?", (rid,))]
+    return {"id": rid, "label": r["label"] or r["type"].replace("_", " ").title(), "date": r["date"], "type": r["type"], "correct": correct, "total": total,
+            "pct": round(100 * correct / total) if total else None, "minutes": round(seconds / 60) if seconds else None,
+            "sec_per_q": round(seconds / total) if seconds and total else None, "misses": misses, "strip": strip, "tips": tips, "topics": topics,
+            "work": names("path"), "questions": names("question_path"), "numbered": len(marks)}

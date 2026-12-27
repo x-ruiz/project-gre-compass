@@ -6,45 +6,48 @@
 {% if errors %}<div class="err"><ul style="margin:0;padding-left:18px">{% for k,v in errors.items() %}<li><b>{{ k }}</b>: {{ v }}</li>{% endfor %}</ul></div>{% endif %}
 
 {% if draft %}
-<div class="card" style="margin-bottom:16px;border-color:var(--accent2)"><h2>Review what was found</h2>
-<p class="muted">Fix anything that looks wrong, untick sets you don't want, then save. Nothing is saved until you confirm.</p>
+<div class="card" style="margin-bottom:16px;border-color:var(--accent2)"><h2>Check what was found</h2>
+<p class="muted">Confirm the facts below. Why each question was missed is worked out for you and appears on the <a href="/insights?view=sets">Insights</a> page after you save. Nothing is saved until you press Save.</p>
 <form method="post" action="/log/smart/save"><input type="hidden" name="artifact_id" value="{{ draft.id }}"><input type="hidden" name="n_sets" value="{{ draft.sets|length }}">
 {% for s in draft.sets %}{% set i = loop.index0 %}
-<div class="bcard"><label class="done" style="border-style:solid"><input type="checkbox" name="s{{ i }}_keep" value="1" checked><div><b>Set {{ loop.index }}</b><span>Keep this set</span></div></label>
-<div class="row"><div><label>Source</label><input name="s{{ i }}_source" value="{{ s.source }}"></div>
+<div class="bcard"><label class="done" style="border-style:solid"><input type="checkbox" name="s{{ i }}_keep" value="1" checked><div><b>{{ s.source or ('Set ' ~ loop.index) }}</b><span>Save this set</span></div></label>
+<div class="row"><div><label>Name</label><input name="s{{ i }}_source" value="{{ s.source }}"></div>
 <div><label>Date</label><input type="date" name="s{{ i }}_date" value="{{ s.date }}"></div>
 <div><label>Section</label><select name="s{{ i }}_section">{{ opts(['quant','verbal'], s.section) }}</select></div>
 <div><label>Kind</label><select name="s{{ i }}_kind">{{ opts(types, s.kind) }}</select></div></div>
 <div class="row"><div><label>Questions</label><input name="s{{ i }}_total" value="{{ s.total }}"></div><div><label>Correct</label><input name="s{{ i }}_correct" value="{{ s.correct }}"></div>
 <div><label>Blank</label><input name="s{{ i }}_unanswered" value="{{ s.unanswered }}"></div><div><label>Minutes</label><input name="s{{ i }}_minutes" value="{{ s.minutes if s.minutes else '' }}"></div></div>
-{% if s.misses %}<label>Why each miss happened</label>
-<input type="hidden" name="s{{ i }}_nm" value="{{ s.misses|length }}">
-{% for m in s.misses %}{% set j = loop.index0 %}<div class="bcard" style="margin:6px 0"><label class="done" style="border-style:solid"><input type="checkbox" name="s{{ i }}_m{{ j }}_keep" value="1" checked><div><b>{{ m.question_ref }}</b><span>Keep this miss</span></div></label>
-<div class="row"><div><label>Topic</label><select name="s{{ i }}_m{{ j }}_topic">{{ opts(topics, m.topic) }}</select></div>
-<div style="grid-column:span 3"><label>Cause</label><select name="s{{ i }}_m{{ j }}_cause">{% for k, v in causes.items() %}<option value="{{ k }}" {{ 'selected' if m.cause==k }}>{{ v[0] }}</option>{% endfor %}</select></div></div>
-<input type="hidden" name="s{{ i }}_m{{ j }}_ref" value="{{ m.question_ref }}">
-<div class="row"><div><label>Question # in set</label><input name="s{{ i }}_m{{ j }}_qn" value="{{ m.question_number if m.question_number else '' }}" inputmode="numeric" placeholder="e.g. 7"></div></div>
-<label>What happened</label><input name="s{{ i }}_m{{ j }}_what" value="{{ m.what_happened }}"><label>Deep reason</label><input name="s{{ i }}_m{{ j }}_deep" value="{{ m.deep_cause }}">
-<label>Rule for next time</label><input name="s{{ i }}_m{{ j }}_rule" value="{{ m.rule }}">
-<input type="hidden" name="s{{ i }}_m{{ j }}_pattern" value="{{ m.pattern }}"><input type="hidden" name="s{{ i }}_m{{ j }}_trigger" value="{{ m.trigger }}"></div>{% endfor %}{% endif %}
-<div class="grid g2"><div><label>By topic (one per line: geometry 4/6; leave blank if unknown)</label>
-<textarea name="s{{ i }}_topics">{% if s.topics is string %}{{ s.topics }}{% else %}{% for t in s.topics %}{{ t.topic }} {{ t.correct }}/{{ t.total }}
-{% endfor %}{% endif %}</textarea></div>
-<div><label>Misses by cause (e.g. 2 geometry careless, 1 algebra content)</label>
-<textarea name="s{{ i }}_errors">{% if s.errors is string %}{{ s.errors }}{% else %}{% set ns = namespace(d={}) %}{% for e in s.errors %}{% set k = e.topic ~ '|' ~ e.error_type %}{% if ns.d.update({k: (ns.d.get(k, 0) + 1)}) %}{% endif %}{% endfor %}{% for k, n in ns.d.items() %}{{ n }} {{ k.split('|')[0] }} {{ {'content_gap':'content','careless':'careless','time_out':'time'}[k.split('|')[1]] }}
-{% endfor %}{% endif %}</textarea></div></div></div>
+<label>Topics in this set <span class="muted">(correct / total; leave empty if unknown)</span></label>
+{% set rows = s.topics + [{}, {}] %}<input type="hidden" name="s{{ i }}_nt" value="{{ rows|length }}">
+{% for t in rows %}{% set k = loop.index0 %}<div class="row" style="margin:4px 0"><div style="grid-column:span 2"><select name="s{{ i }}_t{{ k }}_topic"><option value="">—</option>{{ opts(topics, t.topic) }}</select></div>
+<div><input name="s{{ i }}_t{{ k }}_correct" inputmode="numeric" placeholder="correct" value="{{ t.correct if t.topic else '' }}"></div><div><input name="s{{ i }}_t{{ k }}_total" inputmode="numeric" placeholder="total" value="{{ t.total if t.topic else '' }}"></div></div>{% endfor %}
+{% if s.misses %}<input type="hidden" name="s{{ i }}_nm" value="{{ s.misses|length }}">
+<label>{{ s.misses|length }} missed question{{ 's' if s.misses|length != 1 }} analyzed</label><div class="chips">
+{% for m in s.misses %}{% set j = loop.index0 %}<input type="hidden" name="s{{ i }}_m{{ j }}_keep" value="1">
+{% for f, v in (('ref', m.question_ref), ('qn', m.question_number), ('topic', m.topic), ('cause', m.cause), ('what', m.what_happened), ('deep', m.deep_cause), ('rule', m.rule), ('pattern', m.pattern), ('trigger', m.trigger)) %}<input type="hidden" name="s{{ i }}_m{{ j }}_{{ f }}" value="{{ v if v is not none else '' }}">{% endfor %}
+<span class="chip">{% if m.question_number %}Q{{ m.question_number }}{% else %}{{ m.question_ref }}{% endif %} · {{ m.topic }} · {{ causes[m.cause][0] if m.cause in causes else m.cause }}</span>{% endfor %}</div>{% endif %}</div>
 {% endfor %}
-{% if draft.tips or draft.lessons %}<div class="card" style="margin:10px 0"><h2>Also found</h2>
-{% for t in draft.tips %}<p>⏱ <b>{{ t.question_ref }}</b>: {{ t.faster_way }} <span class="muted">(~{{ t.seconds_saved }} s)</span></p>{% endfor %}
-{% for l in draft.lessons %}<p>💡 {{ l }}</p>{% endfor %}<p class="muted">Saved to your study guide with the sets. Delete anything later on the Guide page.</p></div>{% endif %}
-<label>Insights for your coach (one per line)</label><textarea name="insights">{% for x in draft.insights %}{{ x }}
-{% endfor %}</textarea>
-<div class="actions"><button>Save sets</button></div></form>
+{% if draft.tips or draft.lessons %}<p class="muted">Also found: {{ draft.tips|length }} faster-method tip{{ 's' if draft.tips|length != 1 }} and {{ draft.lessons|length }} lesson{{ 's' if draft.lessons|length != 1 }}, saved to your study guide.</p>{% endif %}
+<input type="hidden" name="insights" value="{{ draft.insights|join('\n') }}">
+<div class="actions"><button>Save {{ draft.sets|length }} set{{ 's' if draft.sets|length != 1 }}</button></div></form>
 <form method="post" action="/log/smart/discard" style="margin-top:8px"><input type="hidden" name="artifact_id" value="{{ draft.id }}"><button class="ghost">Discard</button></form></div>
 {% endif %}
 
+<div class="card" style="margin-bottom:16px"><h2>📸 Upload a set</h2>
+<p class="muted">One upload does everything: scores, topics, why each question was missed, faster methods and your study guide. You check the facts, then save.</p>
+<form method="post" action="/log/smart" enctype="multipart/form-data" onsubmit="var b=this.querySelector('button');b.disabled=true;b.textContent='Analyzing… about a minute';">
+<div class="bcard" style="margin:8px 0"><b>1 · Your graded set</b><p class="muted" style="margin:2px 0 6px">Screenshots or a PDF showing which questions you got right and wrong, and your work if you have it.</p>
+<input type="file" name="files" accept="image/png,image/jpeg,image/webp,image/gif,application/pdf" multiple></div>
+<div class="bcard" style="margin:8px 0"><b>2 · The questions <span class="muted">(optional)</span></b><p class="muted" style="margin:2px 0 6px">The PDF of the questions themselves. It helps the analysis and is kept with the set.</p>
+<input type="file" name="question_files" accept="application/pdf" multiple></div>
+<div class="bcard" style="margin:8px 0"><b>3 · Anything else <span class="muted">(optional)</span></b>
+<textarea name="text" rows="2" placeholder="e.g. Official Guide Quant set 3, ran out of time on the last 3"></textarea>
+<details style="margin-top:6px"><summary class="muted">I also have lessons to add</summary><textarea name="lessons" rows="2" placeholder="One per line, e.g. Plug in numbers before doing algebra on comparison questions"></textarea></details></div>
+<p><button>Analyze</button></p></form></div>
+
 <div class="sched">
 <div>
+<details class="notes card" style="margin-bottom:16px"><summary>Enter results by hand instead</summary>
 <div class="card" style="margin-bottom:16px"><h2>Quick practice set</h2>
 <form method="post" action="/log/set">
 {% set sp = set_prefill or {} %}
@@ -61,15 +64,6 @@
 <div><label>Careless</label><input name="miss_careless" inputmode="numeric" value="{{ sp.miss_careless or '' }}"></div>
 <div><label>Ran out of time</label><input name="miss_time" inputmode="numeric" value="{{ sp.miss_time or '' }}"></div></div>
 <p><button>Save set</button></p></form></div>
-
-<div class="card" style="margin-bottom:16px"><h2>📸 Upload a set</h2>
-<p class="muted">One upload does everything: scores and topics, why each miss happened, faster methods, your lessons, and the study guide. Send screenshots or a PDF (up to 30 pages) of graded sets, tests or any questions. You review it, then it saves with the originals kept.</p>
-<form method="post" action="/log/smart" enctype="multipart/form-data" onsubmit="var b=this.querySelector('button');b.disabled=true;b.textContent='Reading… about a minute';">
-<label>Graded work (screenshots or PDFs)</label><input type="file" name="files" accept="image/png,image/jpeg,image/webp,image/gif,application/pdf" multiple>
-<label>Question PDFs for these sets (optional, read in the same pass and kept with each set)</label><input type="file" name="question_files" accept="application/pdf" multiple>
-<label>Notes or pasted text (optional)</label><textarea name="text" placeholder="e.g. Did 15 geometry from the OG, got 11, two careless slips, ran out of time on the last 3"></textarea>
-<label>My lessons from this set (one per line, optional)</label><textarea name="lessons" placeholder="e.g. Plug in numbers before doing algebra on comparison questions"></textarea>
-<p><button>Analyze and review</button></p></form></div>
 
 <details class="notes card" style="margin-bottom:16px"><summary>Full test, mini-check, or timed section</summary>
 <form method="post" action="/log/result">
@@ -98,6 +92,7 @@
 <div class="row"><div><label>Date</label><input type="date" name="date" value="{{ today }}" max="{{ today }}"></div><div><label>Minutes</label><input name="minutes" value="60" inputmode="numeric"></div></div>
 <label>Focus topic</label><select name="focus_topic"><option value="">—</option>{{ opts(topics, none) }}</select>
 <label><input type="checkbox" name="completed" checked style="width:auto"> Completed</label><p><button>Save session</button></p></form></details>
+</details>
 </div>
 
 <div class="card"><h2>Recent work</h2>

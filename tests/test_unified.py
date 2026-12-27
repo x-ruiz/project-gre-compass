@@ -34,7 +34,8 @@ def test_single_call_draft_with_misses(seeded):  # TC-001
     fake = FakeAI(OUT)
     r = go(seeded, fake, lessons="Read the unit")
     assert len(fake.calls) == 1 and r.status_code == 200
-    assert "PS 3 #4" in r.text and "plug in choices" in r.text and "Plug in numbers first" in r.text
+    assert "PS 3 #4" in r.text and "1 faster-method tip" in r.text and "2 lessons" in r.text
+    assert "Deep reason" not in r.text and "s0_m0_deep" in r.text  # reasons are carried, not edited
     assert "Read the unit" in fake.calls[0][1]
 
 
@@ -164,3 +165,36 @@ def test_reassess_failures_change_nothing(seeded):  # TC-005, TC-006
     empty = FakeAI(FIX)
     seeded.app.state.ai_client = lambda: empty
     assert seeded.post(f"/guide/entry/{eid}/reassess", data={"note": "  "}).status_code == 422 and not empty.calls
+
+
+def test_topics_that_cannot_fit_are_cleared(seeded):  # Spec 30 TC-001, TC-002
+    bad = {**OUT, "sets": [{**SET, "topics": [{"topic": "algebra", "correct": 9, "total": 12}, {"topic": "geometry", "correct": 7, "total": 7}]}]}
+    r = go(seeded, FakeAI(bad))
+    assert r.status_code == 200 and "did not add up" in r.text
+    r = go(seeded, FakeAI(OUT))
+    assert 'value="algebra"' in r.text or "selected" in r.text
+
+
+def test_review_topic_rows_and_save(seeded):  # Spec 30 TC-004
+    go(seeded, FakeAI(OUT))
+    f = form_from()
+    f.pop("s0_topics")
+    f.update({"s0_nt": "3", "s0_t0_topic": "algebra", "s0_t0_correct": "6", "s0_t0_total": "8", "s0_t1_topic": "geometry", "s0_t1_correct": "7", "s0_t1_total": "7",
+              "s0_t2_topic": "", "s0_t2_correct": "", "s0_t2_total": ""})
+    assert seeded.post("/log/smart/save", data=f).status_code == 303
+    c = conn_of(seeded)
+    assert c.execute("SELECT COUNT(*) FROM topic_result").fetchone()[0] == 2
+    assert c.execute("SELECT deep_cause FROM guide_entry WHERE kind='mistake' ORDER BY id").fetchone()[0].startswith("carried complex algebra")
+
+
+def test_insights_by_set(seeded):  # Spec 30 TC-005, TC-006, TC-007, TC-008
+    assert "Analyze" in seeded.get("/log").text and "2 · The questions" in seeded.get("/log").text
+    go(seeded, FakeAI(OUT))
+    f = form_from(); f["s0_m0_qn"] = "4"; f["s0_m1_qn"] = "9"
+    seeded.post("/log/smart/save", data=f)
+    r = seeded.get("/insights?view=sets")
+    assert r.status_code == 200 and "OG PS 3" in r.text and "Why each miss happened" in r.text and "carried complex algebra" in r.text
+    d = metrics.set_detail(conn_of(seeded), conn_of(seeded).execute("SELECT id FROM result WHERE source='entry'").fetchone()[0])
+    assert [c["n"] for c in d["strip"] if c["miss"]] == [4, 9] and len(d["strip"]) == 15
+    assert "Misses by position" in seeded.get("/insights").text
+    assert seeded.get("/insights?view=sets&set=9999").status_code == 200

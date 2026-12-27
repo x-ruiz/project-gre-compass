@@ -15,7 +15,7 @@
 {% for t in tips %}<div class="bcard" style="margin-top:8px"><div class="top"><div style="flex:1"><h3>{{ t.question_ref }}{% if t.topic %} <span class="muted" style="font-size:12px">· {{ t.topic }}</span>{% endif %} <span class="chip good">~{{ t.seconds_saved }} s</span></h3>
 <p class="muted" style="margin:4px 0">You: {{ t.what_you_did }}</p><p style="margin:4px 0"><b>Faster:</b> {{ t.faster_way }}</p></div>
 <form method="post" action="/guide/tip/{{ t.id }}/delete"><button class="ghost" title="Delete">🗑</button></form></div></div>{% endfor %}</div>
-<div class="card entries" style="margin-top:16px"><h2>Entries</h2>
+<div class="card entries" id="entries" style="margin-top:16px"><h2>Entries</h2>
 {% if not entries %}<p class="muted">No entries yet.</p>{% endif %}
 {% for e in entries %}<div class="bcard" style="margin-top:8px"><div class="top"><div style="flex:1">
 {% if e.kind == 'lesson' %}<h3>💡 {{ e.lesson }}</h3><span class="muted" style="font-size:12px">my lesson · {{ e.created_at[:10] }}</span>

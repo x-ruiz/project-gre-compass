@@ -32,8 +32,17 @@ def register(app: FastAPI) -> None:
 
     @app.get("/insights", response_class=HTMLResponse)
     def insights_page(request: Request):
+        view = "sets" if request.query_params.get("view") == "sets" else "all"
+        if view == "sets":
+            sets = metrics.set_list(conn)
+            try:
+                want = int(request.query_params.get("set", ""))
+            except ValueError:
+                want = sets[0]["id"] if sets else 0
+            detail = metrics.set_detail(conn, want) or (metrics.set_detail(conn, sets[0]["id"]) if sets else None)
+            return render(request, "insights.html", view=view, sets=sets, s=detail, cause_colors=charts.CAUSE_COLORS, causes=entry.CAUSES)
         d = metrics.insights(conn)
-        return render(request, "insights.html", d=d, pos_svg=charts.position_svg(d["position"]["buckets"]), cause_colors=charts.CAUSE_COLORS,
+        return render(request, "insights.html", view=view, d=d, pos_svg=charts.position_svg(d["position"]["buckets"]), cause_colors=charts.CAUSE_COLORS,
                       causes=entry.CAUSES, min_position=metrics.MIN_POSITION)
 
     def coach_ctx(error: str | None = None):
