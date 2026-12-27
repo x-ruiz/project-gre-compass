@@ -42,7 +42,8 @@ def test_pdf_evidence_served_and_linked(seeded):  # TC-003
     seeded.post("/log/smart/save", data=f)
     name = c.execute("SELECT path FROM artifact").fetchone()[0]
     assert name.endswith(".pdf") and seeded.get(f"/uploads/{name}").status_code == 200
-    assert "📄 PDF" in seeded.get("/log").text
+    rid = c.execute("SELECT id FROM result WHERE source='entry'").fetchone()[0]
+    assert "Graded work" in seeded.get(f"/sets/{rid}").text
 
 
 def stream_client(usage_obj):

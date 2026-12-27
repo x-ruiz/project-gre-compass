@@ -171,27 +171,6 @@ def delete_result(conn: sqlite3.Connection, rid: int) -> None:
         conn.execute("DELETE FROM result WHERE id=?", (rid,))  # sections and topic rows cascade
 
 
-def recent_work(conn: sqlite3.Connection, limit: int = 15) -> list[dict]:
-    out = []
-    for r in conn.execute("SELECT * FROM result ORDER BY date DESC, id DESC LIMIT ?", (limit,)):
-        secs = conn.execute("SELECT * FROM section_result WHERE result_id=? ORDER BY section DESC, n", (r["id"],)).fetchall()
-        correct = sum(x["correct"] or 0 for x in secs)
-        total = sum(x["total"] or 0 for x in secs)
-        seconds = sum(x["seconds"] or 0 for x in secs)
-        topics = [f"{t['topic']} {t['correct']}/{t['total']}" for t in conn.execute("SELECT * FROM topic_result WHERE result_id=?", (r["id"],))]
-        errs: dict[str, int] = {}
-        for e in conn.execute("SELECT error_type FROM error_entry WHERE result_id=?", (r["id"],)):
-            errs[e["error_type"]] = errs.get(e["error_type"], 0) + 1
-        art = conn.execute("SELECT id, path, question_path FROM artifact WHERE result_id=?", (r["id"],)).fetchall()
-        out.append({"id": r["id"], "date": r["date"], "type": r["type"], "label": r["label"], "seed": r["source"] == "seed",
-                    "correct": correct, "total": total, "pct": round(100 * correct / total) if total else None,
-                    "sec_per_q": round(seconds / total) if seconds and total else None, "topics": topics, "errors": errs,
-                    "scaled": {k: r[f"scaled_{k}"] for k in ("quant", "verbal", "writing") if r[f"scaled_{k}"] is not None},
-                    "images": [n for a in art for n in (a["path"] or "").split("\n") if n],
-                    "questions": [n for a in art for n in (a["question_path"] or "").split("\n") if n], "sections": [x["section"] for x in secs]})
-    return out
-
-
 def parse_shorthand(text: str) -> list[tuple[str, str]]:
     """'3 geometry careless, 2 data interpretation content' -> [(topic, type), ...] one per error."""
     rows, bad = [], []

@@ -45,7 +45,6 @@
 <details style="margin-top:6px"><summary class="muted">I also have lessons to add</summary><textarea name="lessons" rows="2" placeholder="One per line, e.g. Plug in numbers before doing algebra on comparison questions"></textarea></details></div>
 <p><button>Analyze</button></p></form></div>
 
-<div class="sched">
 <div>
 <details class="notes card" style="margin-bottom:16px"><summary>Enter results by hand instead</summary>
 <div class="card" style="margin-bottom:16px"><h2>Quick practice set</h2>
@@ -93,23 +92,5 @@
 <label>Focus topic</label><select name="focus_topic"><option value="">—</option>{{ opts(topics, none) }}</select>
 <label><input type="checkbox" name="completed" checked style="width:auto"> Completed</label><p><button>Save session</button></p></form></details>
 </details>
-</div>
-
-<div class="card"><h2>Recent work</h2>
-{% if not feed %}<p class="muted">Nothing logged yet.</p>{% endif %}
-{% for w in feed %}<div class="bcard" style="margin-top:8px"><div class="top"><span class="em">{{ {'practice_set':'📘','timed_set':'⏱','mini_check':'📝','practice_test':'🧪','diagnostic':'🏁'}.get(w.type,'📘') }}</span>
-<div style="flex:1"><h3>{{ w.label or w.type.replace('_',' ')|capitalize }}</h3><span class="muted" style="font-size:12px">{{ w.date }} · {{ w.type.replace('_',' ') }}{% if w.seed %} · baseline{% endif %}</span></div>
-{% if not w.seed %}<form method="post" action="/log/result/{{ w.id }}/delete" onsubmit="return confirm('Delete this entry?')"><button class="ghost" title="Delete">🗑</button></form>{% endif %}</div>
-<div class="chips">{% if w.total %}<span class="chip {{ 'good' if w.pct is not none and w.pct>=80 else ('warn' if w.pct is not none and w.pct>=60 else 'bad') }}">{{ w.correct }}/{{ w.total }} · {{ w.pct }}%</span>{% endif %}
-{% for k,v in w.scaled.items() %}<span class="chip">{{ k|capitalize }} {{ v }}</span>{% endfor %}
-{% if w.sec_per_q %}<span class="chip">⏱ {{ w.sec_per_q }} s/q</span>{% endif %}
-{% for t in w.topics %}<span class="chip">{{ t }}</span>{% endfor %}
-{% for k,n in w.errors.items() %}<span class="chip">{{ {'content_gap':'content','careless':'careless','time_out':'time'}[k] }} ×{{ n }}</span>{% endfor %}</div>
-{% for im in w.images %}{% if im.endswith('.pdf') %}<a class="chip" href="/uploads/{{ im }}" target="_blank">📄 PDF</a>{% else %}<a href="/uploads/{{ im }}" target="_blank"><img src="/uploads/{{ im }}" alt="graded set" style="max-width:100%;max-height:120px;border-radius:8px;border:1px solid var(--line);margin-right:6px"></a>{% endif %}{% endfor %}
-{% for q in w.questions %}<span class="chip">📘 <a href="/uploads/{{ q }}" target="_blank">Questions</a>
-<form method="post" action="/log/result/{{ w.id }}/questions/{{ q }}/delete" style="display:inline" onsubmit="return confirm('Remove this question PDF?')"><button class="ghost" title="Remove" style="padding:0 4px">✕</button></form></span>{% endfor %}
-{% if not w.seed %}<form method="post" action="/log/result/{{ w.id }}/questions" enctype="multipart/form-data" style="margin-top:6px"><label class="muted" style="font-size:12px">Add question PDFs</label>
-<input type="file" name="question_files" accept="application/pdf" multiple style="max-width:60%"> <button class="ghost">Attach</button></form>{% endif %}
-</div>{% endfor %}</div>
 </div>
 {% endblock %}

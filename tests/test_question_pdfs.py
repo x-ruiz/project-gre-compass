@@ -27,7 +27,8 @@ def test_saved_sets_list_question_pdf(seeded):  # TC-003
     c = conn_of(seeded)
     q = c.execute("SELECT question_path FROM artifact WHERE result_id IS NOT NULL").fetchone()[0]
     assert q and q.endswith(".pdf") and (Path(seeded.app.state.data_dir) / "uploads" / q).is_file()
-    assert "Questions" in seeded.get("/log").text
+    rid = c.execute("SELECT id FROM result WHERE source='entry'").fetchone()[0]
+    assert "Questions" in seeded.get(f"/sets/{rid}").text
 
 
 def test_add_later_without_model(seeded):  # TC-004
