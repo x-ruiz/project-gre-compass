@@ -60,7 +60,7 @@ gre-compass/
 ├── app/          # FastAPI app: profile, entry, metrics, trophies, ai, coach, auth, templates
 ├── examples/     # profile.example.md: a trimmed starter profile
 ├── tests/        # pytest suite (offline; AI is faked)
-├── specs/        # SDD specs 01-27
+├── specs/        # SDD specs 01-29
 └── notes/
 ```
 
@@ -92,4 +92,5 @@ uv run pytest      # offline test suite
 | `2026-12-16` | Spec 16: Smart Import accepts a PDF (10 MB, 30 pages); every AI call is metered and the Profile page shows an estimated cost. |
 | `2026-12-16` | Spec 13-15: database reset with backup; quick practice-set logging with a recent-work feed and per-topic results; smart import of screenshots and notes with evidence kept. |
 | `2026-12-16` | Spec 12: record what you actually did or skipped on a day and replan from tomorrow or today; past days are preserved. |
+| `2026-12-26` | Specs 28-29: question PDFs stored with each set (read in the same upload pass), question numbers per miss, and an Insights page (miss position, timing, pace, topic causes, back-to-back misses). |
 | `2026-12-16` | Spec 27: schedule, AI plan generation and day cards removed; the coach review is analysis-only. |

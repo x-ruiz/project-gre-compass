@@ -93,3 +93,25 @@ def cause_bars_svg(weeks: list[dict]) -> Markup:
         out.append(f'<text x="{x0:.1f}" y="{H-12}">{w["week"][5:]}</text><text x="{x0:.1f}" y="{yb-4:.1f}">{w["total"]}</text>')
     out.append("</svg>")
     return Markup("".join(out))
+
+
+def position_svg(buckets: list[dict]) -> Markup:
+    """Miss rate per third of a set, stacked by cause (Spec 29)."""
+    if not any(b["questions"] for b in buckets):
+        return Markup("")
+    mx = max((b["rate"] or 0) for b in buckets) or 1
+    bw = 90
+    out = [f'<svg viewBox="0 0 {W} {H}" width="100%" role="img" aria-label="Miss rate by position in the set">']
+    for i, b in enumerate(buckets):
+        x0 = PAD + 40 + i * (bw + 70)
+        yb = H - PAD
+        full = (H - 2 * PAD) * (b["rate"] or 0) / mx
+        for k, c in CAUSE_COLORS.items():
+            n = b["causes"].get(k, 0)
+            h = full * n / b["misses"] if b["misses"] else 0
+            if h:
+                yb -= h
+                out.append(f'<rect x="{x0}" y="{yb:.1f}" width="{bw}" height="{h:.1f}" fill="{c}"><title>{k.replace("_", " ")}: {n}</title></rect>')
+        out.append(f'<text x="{x0}" y="{H-12}">{b["label"]}</text><text x="{x0}" y="{yb-4:.1f}">{b["rate"] if b["rate"] is not None else "–"}%</text>')
+    out.append("</svg>")
+    return Markup("".join(out))

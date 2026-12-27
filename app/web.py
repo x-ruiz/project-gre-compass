@@ -30,6 +30,12 @@ def register(app: FastAPI) -> None:
                       traj_svg=charts.trajectory_svg(d["traj"]) if d["traj"]["points"] else "",
                       cause_svg=charts.cause_bars_svg(d["cause_weeks"]), cause_colors=charts.CAUSE_COLORS)
 
+    @app.get("/insights", response_class=HTMLResponse)
+    def insights_page(request: Request):
+        d = metrics.insights(conn)
+        return render(request, "insights.html", d=d, pos_svg=charts.position_svg(d["position"]["buckets"]), cause_colors=charts.CAUSE_COLORS,
+                      causes=entry.CAUSES, min_position=metrics.MIN_POSITION)
+
     def coach_ctx(error: str | None = None):
         row, rep = coach.latest(conn)
         return dict(row=row, rep=rep, error=error, stale=metrics.stale_days(conn, date.today()))

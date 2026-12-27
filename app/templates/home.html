@@ -28,5 +28,6 @@
 <h2 style="margin-top:18px">Topics</h2>{% if d.topics %}{% for t in d.topics %}<div style="margin:6px 0"><div style="display:flex;justify-content:space-between"><span>{{ t.topic }}{% if t.weakest %} <span class="pill warn">focus</span>{% endif %}</span><span class="muted">{{ ((t.acc or 0)*100)|round|int }}% · {{ t.correct }}/{{ t.total }} {{ arrow(t.trend) }}</span></div>
 <div class="bar"><i style="width:{{ ((t.acc or 0)*100)|round|int }}%"></i></div></div>{% endfor %}
 {% else %}<p class="muted">No topic data yet.</p>{% endif %}</div></div>
+<p class="muted" style="margin-top:12px"><a href="/insights">Where and why you miss: position, timing, topics →</a></p>
 {% if traj_svg %}<div class="card" style="margin-top:16px"><h2>Scaled scores vs target band</h2>{{ traj_svg }}</div>{% endif %}
 {% endblock %}

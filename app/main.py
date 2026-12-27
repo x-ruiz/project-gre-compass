@@ -141,7 +141,9 @@ def create_app(data_dir: Path | None = None, settings: auth.Settings | None = No
     @app.post("/log/result/{rid}/delete")
     def log_delete(request: Request, rid: int):
         try:
+            ids, names = smart.set_files(conn, rid)
             entry.delete_result(conn, rid)
+            smart.drop_set_files(conn, app.state.data_dir, ids, names)
         except LookupError:
             raise HTTPException(404, "result not found") from None
         except entry.EntryError as e:
@@ -156,9 +158,10 @@ def create_app(data_dir: Path | None = None, settings: auth.Settings | None = No
     async def log_smart(request: Request):
         form = await request.form()
         files = [await f.read(smart.MAX_PDF_BYTES + 1) for f in form.getlist("files") if getattr(f, "filename", "")]
+        qfiles = [await f.read(smart.MAX_PDF_BYTES + 1) for f in form.getlist("question_files") if getattr(f, "filename", "")]
         try:
             client = app.state.ai_client()
-            aid, out = upload.create_draft(conn, app.state.data_dir, client, str(form.get("text") or ""), str(form.get("lessons") or ""), files)
+            aid, out = upload.create_draft(conn, app.state.data_dir, client, str(form.get("text") or ""), str(form.get("lessons") or ""), files, qfiles)
         except ai.MissingKey as e:
             return render(request, "log.html", status=503, **log_ctx(errors={"smart import": str(e)}))
         except smart.SmartError as e:
@@ -184,14 +187,16 @@ def create_app(data_dir: Path | None = None, settings: auth.Settings | None = No
             try:
                 c = smart.build_clean(form, i)
                 ms = upload.misses_from_form(form, i)
-                c["errors"] = [*c["errors"], *[(m["topic"], entry.CAUSES[m["cause"]][1], m["cause"]) for m in ms]]
+                size = sum(s["total"] or 0 for s in c["sections"])
+                numbered = lambda m: (m["question_number"], size) if 1 <= m["question_number"] <= size else (None, None)
+                c["errors"] = [*c["errors"], *[(m["topic"], entry.CAUSES[m["cause"]][1], m["cause"], *numbered(m)) for m in ms]]
                 cleans.append(c)
                 all_misses.append(ms)
             except entry.EntryError as e:
                 errs.update({f"set {i + 1} {k}": v for k, v in e.errors.items()})
         if errs or not cleans:
             sets = [{**{k: form.get(f"s{i}_{k}", "") for k in ("source", "date", "section", "kind", "total", "correct", "unanswered", "minutes", "topics", "errors")},
-                     "misses": [{k2: form.get(f"s{i}_m{j}_{k}", "") for k2, k in (("question_ref", "ref"), ("topic", "topic"), ("cause", "cause"), ("what_happened", "what"),
+                     "misses": [{k2: form.get(f"s{i}_m{j}_{k}", "") for k2, k in (("question_ref", "ref"), ("question_number", "qn"), ("topic", "topic"), ("cause", "cause"), ("what_happened", "what"),
                                 ("deep_cause", "deep"), ("pattern", "pattern"), ("trigger", "trigger"), ("rule", "rule"))}
                                 for j in range(int(form.get(f"s{i}_nm", 0) or 0))]} for i in range(n)]
             return render(request, "log.html", status=422, **log_ctx(errors=errs or {"save": "keep at least one set"},
@@ -216,6 +221,26 @@ def create_app(data_dir: Path | None = None, settings: auth.Settings | None = No
         except ValueError:
             pass
         return RedirectResponse("/log", status_code=303)
+
+    @app.post("/log/result/{rid}/questions")
+    async def log_questions_add(request: Request, rid: int):
+        form = await request.form()
+        files = [await f.read(smart.MAX_PDF_BYTES + 1) for f in form.getlist("question_files") if getattr(f, "filename", "")]
+        try:
+            smart.add_question_pdfs(conn, app.state.data_dir, rid, files)
+        except LookupError:
+            raise HTTPException(404, "result not found") from None
+        except smart.SmartError as e:
+            return render(request, "log.html", status=e.status, **log_ctx(errors={"question PDFs": e.message}))
+        return RedirectResponse("/log?ok=Question+PDFs+added", status_code=303)
+
+    @app.post("/log/result/{rid}/questions/{name}/delete")
+    def log_questions_delete(rid: int, name: str):
+        try:
+            smart.remove_question_pdf(conn, app.state.data_dir, rid, name)
+        except LookupError:
+            raise HTTPException(404, "file not found") from None
+        return RedirectResponse("/log?ok=Question+PDF+removed", status_code=303)
 
     @app.get("/uploads/{name}")
     def uploads(name: str):
