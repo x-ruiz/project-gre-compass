@@ -21,15 +21,15 @@ def trajectory_svg(traj: dict) -> Markup:
     y = lambda v: H - PAD - (H - 2 * PAD) * ((v - ymin) / (ymax - ymin))
     x = lambda d: _x(d, d0, d1)
     out = [f'<svg viewBox="0 0 {W} {H}" width="100%" role="img" aria-label="Score trajectory">']
-    out.append(f'<rect x="{PAD}" y="{y(hi):.1f}" width="{W-2*PAD}" height="{max(2,y(lo)-y(hi)):.1f}" fill="#a855f7" opacity=".18"/>')
-    out.append(f'<line x1="{x(traj["start"][0]):.1f}" y1="{y(traj["start"][1]):.1f}" x2="{x(traj["end_date"]):.1f}" y2="{y(lo):.1f}" stroke="#71717a" stroke-dasharray="5 4"/>')
+    out.append(f'<rect x="{PAD}" y="{y(hi):.1f}" width="{W-2*PAD}" height="{max(2,y(lo)-y(hi)):.1f}" fill="#2997ff" opacity=".18"/>')
+    out.append(f'<line x1="{x(traj["start"][0]):.1f}" y1="{y(traj["start"][1]):.1f}" x2="{x(traj["end_date"]):.1f}" y2="{y(lo):.1f}" stroke="#86868b" stroke-dasharray="5 4"/>')
     pts = sorted(traj["points"], key=lambda p: p["date"])
     if len(pts) > 1:
         poly = " ".join(f'{x(p["date"]):.1f},{y(p["score"]):.1f}' for p in pts)
-        out.append(f'<polyline points="{poly}" fill="none" stroke="#a855f7" stroke-width="2.5"/>')
+        out.append(f'<polyline points="{poly}" fill="none" stroke="#2997ff" stroke-width="2.5"/>')
     for p in pts:
-        fill = "none" if p["est"] else "#a855f7"
-        out.append(f'<circle cx="{x(p["date"]):.1f}" cy="{y(p["score"]):.1f}" r="4.5" fill="{fill}" stroke="#d8b4fe" stroke-width="2"><title>{p["date"]}: {p["score"]}{" (est.)" if p["est"] else ""}</title></circle>')
+        fill = "none" if p["est"] else "#2997ff"
+        out.append(f'<circle cx="{x(p["date"]):.1f}" cy="{y(p["score"]):.1f}" r="4.5" fill="{fill}" stroke="#64b5ff" stroke-width="2"><title>{p["date"]}: {p["score"]}{" (est.)" if p["est"] else ""}</title></circle>')
     out.append(f'<text x="{PAD}" y="{H-8}">{d0.strftime("%b %d")}</text><text x="{W-PAD-40}" y="{H-8}">{d1.strftime("%b %d")}</text>')
     out.append(f'<text x="4" y="{y(hi):.1f}">{hi}</text><text x="4" y="{y(lo)+10:.1f}">{lo}</text></svg>')
     return Markup("".join(out))
@@ -41,7 +41,7 @@ def stacked_bars_svg(weeks: list[dict]) -> Markup:
     mx = max(w["total"] for w in weeks) or 1
     bw = min(46, (W - 2 * PAD) / len(weeks) - 8)
     out = [f'<svg viewBox="0 0 {W} {H}" width="100%" role="img" aria-label="Errors per week">']
-    colors = {"content_gap": "#7c3aed", "careless": "#fbbf24", "time_out": "#f87171"}
+    colors = {"content_gap": "#2997ff", "careless": "#ffd60a", "time_out": "#ff453a"}
     for i, w in enumerate(weeks):
         x0 = PAD + i * (bw + 8)
         yb = H - PAD
@@ -54,7 +54,7 @@ def stacked_bars_svg(weeks: list[dict]) -> Markup:
     return Markup("".join(out))
 
 
-def line_svg(values: list[float | None], label: str, color: str = "#4ade80") -> Markup:
+def line_svg(values: list[float | None], label: str, color: str = "#30d158") -> Markup:
     pts = [(i, v) for i, v in enumerate(values) if v is not None]
     if len(pts) < 1:
         return Markup("")
@@ -71,8 +71,8 @@ def line_svg(values: list[float | None], label: str, color: str = "#4ade80") -> 
     return Markup("".join(out))
 
 
-CAUSE_COLORS = {"concept_gap": "#a855f7", "method_choice": "#38bdf8", "misread": "#fbbf24", "slip": "#fb923c",
-                "time_pressure": "#f87171", "trap": "#34d399", "unclear": "#71717a"}
+CAUSE_COLORS = {"concept_gap": "#bf5af2", "method_choice": "#64d2ff", "misread": "#ffd60a", "slip": "#ff9f0a",
+                "time_pressure": "#ff453a", "trap": "#30d158", "unclear": "#86868b"}
 
 
 def cause_bars_svg(weeks: list[dict]) -> Markup:

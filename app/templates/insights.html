@@ -5,7 +5,7 @@
 {% if view == 'sets' %}
 {% if not sets %}<div class="card"><p class="muted">No sets yet. <a href="/log">Upload one</a> and the analysis of each question you missed appears here.</p></div>{% else %}
 <div class="sched"><div class="card"><h2>Your sets</h2>
-{% for x in sets %}<a href="/insights?view=sets&set={{ x.id }}" style="display:block;padding:8px;border-radius:8px;margin:4px 0;text-decoration:none;{{ 'background:var(--card2,#1f1f2b);' if s and s.id==x.id }}">
+{% for x in sets %}<a href="/insights?view=sets&set={{ x.id }}" style="display:block;padding:8px;border-radius:8px;margin:4px 0;text-decoration:none;{{ 'background:var(--card2);' if s and s.id==x.id }}">
 <b>{{ x.label }}</b><br><span class="muted" style="font-size:12px">{{ x.date }} · {{ x.correct }}/{{ x.total }}{% if x.pct is not none %} · {{ x.pct }}%{% endif %}</span></a>{% endfor %}</div>
 {% if s %}<div>
 <div class="card"><h2>{{ s.label }}</h2><div class="chips"><span class="chip">{{ s.date }}</span><span class="chip">{{ s.type.replace('_',' ') }}</span>
@@ -14,7 +14,7 @@
 {% for t in s.topics %}<span class="chip">{{ t.topic }} {{ t.correct }}/{{ t.total }}</span>{% endfor %}</div>
 {% for w in s.work %}<a class="chip" href="/uploads/{{ w }}" target="_blank">📄 Graded work</a> {% endfor %}{% for q in s.questions %}<a class="chip" href="/uploads/{{ q }}" target="_blank">📘 Questions</a> {% endfor %}
 {% if s.strip %}<h2 style="margin-top:16px">Where you missed</h2><div style="display:flex;flex-wrap:wrap;gap:4px">
-{% for c in s.strip %}<span title="{{ 'Q' ~ c.n ~ ': ' ~ c.miss.label if c.miss else 'Q' ~ c.n }}" style="width:26px;height:26px;border-radius:6px;display:inline-flex;align-items:center;justify-content:center;font-size:11px;{% if c.miss %}background:{{ cause_colors[c.miss.cause] }};color:#09090B;font-weight:700{% else %}background:#27272A;color:#A1A1AA{% endif %}">{{ c.n }}</span>{% endfor %}</div>
+{% for c in s.strip %}<span title="{{ 'Q' ~ c.n ~ ': ' ~ c.miss.label if c.miss else 'Q' ~ c.n }}" style="width:26px;height:26px;border-radius:6px;display:inline-flex;align-items:center;justify-content:center;font-size:11px;{% if c.miss %}background:{{ cause_colors[c.miss.cause] }};color:#000;font-weight:700{% else %}background:#2c2c2e;color:#86868b{% endif %}">{{ c.n }}</span>{% endfor %}</div>
 <p class="muted" style="margin-top:6px">Coloured squares are misses, coloured by cause. {% for k, c in cause_colors.items() %}<span class="chip"><b style="color:{{ c }}">■</b> {{ causes[k][0] }}</span> {% endfor %}</p>
 {% elif s.misses %}<p class="muted" style="margin-top:12px">Question numbers were not recorded for this set, so there is no position view.</p>{% endif %}</div>
 <div class="card" style="margin-top:16px"><h2>Why each miss happened</h2>

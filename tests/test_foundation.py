@@ -88,7 +88,7 @@ def test_empty_state_redirect_and_dark_layout(client):  # TC-010
     assert r.status_code == 303 and r.headers["location"] == "/profile"
     page = client.get("/profile")
     assert "/static/style.css" in page.text
-    assert "--bg:#09090b" in client.get("/static/style.css").text
+    assert "--bg:#000" in client.get("/static/style.css").text
 
 
 def test_health(seeded, client):  # TC-011
