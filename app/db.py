@@ -83,6 +83,8 @@ ALTER TABLE guide_tip ADD COLUMN result_id INTEGER;
 ALTER TABLE guide_entry ADD COLUMN user_note TEXT;
 ALTER TABLE error_entry ADD COLUMN guide_entry_id INTEGER;
 """),
+    (13, "ALTER TABLE artifact ADD COLUMN question_path TEXT;"),
+    (14, "ALTER TABLE error_entry ADD COLUMN q_number INTEGER; ALTER TABLE error_entry ADD COLUMN q_total INTEGER;"),
 ]
 
 

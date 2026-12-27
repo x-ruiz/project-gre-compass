@@ -121,7 +121,7 @@ def read_files(files: list[bytes]) -> tuple[list[tuple[str, str]], list[tuple[by
     return images, saved
 
 
-def store_draft(conn: sqlite3.Connection, data_dir: Path, out: dict, text: str, saved: list[tuple[bytes, str]]) -> int:
+def write_files(data_dir: Path, saved: list[tuple[bytes, str]]) -> list[str]:
     up = Path(data_dir) / "uploads"
     up.mkdir(parents=True, exist_ok=True)
     names = []
@@ -129,11 +129,69 @@ def store_draft(conn: sqlite3.Connection, data_dir: Path, out: dict, text: str, 
         name = f"{uuid.uuid4().hex}.{ext}"
         (up / name).write_bytes(raw)
         names.append(name)
+    return names
+
+
+def store_draft(conn: sqlite3.Connection, data_dir: Path, out: dict, text: str, saved: list[tuple[bytes, str]],
+                question_saved: list[tuple[bytes, str]] = ()) -> int:
+    names, qnames = write_files(data_dir, saved), write_files(data_dir, list(question_saved))
     with conn:
-        cur = conn.execute("INSERT INTO artifact (created_at, kind, path, raw_text, extracted, insights) VALUES (?,?,?,?,?,?)",
+        cur = conn.execute("INSERT INTO artifact (created_at, kind, path, question_path, raw_text, extracted, insights) VALUES (?,?,?,?,?,?,?)",
                            (datetime.now().isoformat(timespec="seconds"), "screenshot" if names else "text", "\n".join(names) or None,
-                            text.strip() or None, json.dumps(out), json.dumps(out.get("insights", []))))
+                            "\n".join(qnames) or None, text.strip() or None, json.dumps(out), json.dumps(out.get("insights", []))))
     return cur.lastrowid
+
+
+def _names(row, col: str) -> list[str]:
+    return [n for n in (row[col] or "").split("\n") if n and safe_name(n)]
+
+
+def _drop_unreferenced(conn: sqlite3.Connection, data_dir: Path, names: list[str]) -> None:
+    """Delete uploaded files no remaining artifact row points at (sets from one upload share files)."""
+    for name in set(names):
+        used = conn.execute("SELECT 1 FROM artifact WHERE (path LIKE ? OR question_path LIKE ?) LIMIT 1", (f"%{name}%", f"%{name}%")).fetchone()
+        if not used:
+            (Path(data_dir) / "uploads" / name).unlink(missing_ok=True)
+
+
+def add_question_pdfs(conn: sqlite3.Connection, data_dir: Path, rid: int, files: list[bytes]) -> None:
+    """Attach question PDFs to a saved set without any model call (Spec 28)."""
+    if conn.execute("SELECT 1 FROM result WHERE id=?", (rid,)).fetchone() is None:
+        raise LookupError("result not found")
+    _, saved = read_files(files)
+    if not saved or any(ext != "pdf" for _, ext in saved):
+        raise SmartError("question files must be PDFs")
+    names = write_files(data_dir, saved)
+    row = conn.execute("SELECT id, question_path FROM artifact WHERE result_id=? ORDER BY id LIMIT 1", (rid,)).fetchone()
+    with conn:
+        if row is None:
+            conn.execute("INSERT INTO artifact (result_id, created_at, kind, question_path) VALUES (?,?,?,?)",
+                         (rid, datetime.now().isoformat(timespec="seconds"), "questions", "\n".join(names)))
+        else:
+            conn.execute("UPDATE artifact SET question_path=? WHERE id=?", ("\n".join([*_names(row, "question_path"), *names]), row["id"]))
+
+
+def remove_question_pdf(conn: sqlite3.Connection, data_dir: Path, rid: int, name: str) -> None:
+    if not safe_name(name):
+        raise LookupError("file not found")
+    with conn:
+        for row in conn.execute("SELECT id, question_path FROM artifact WHERE result_id=?", (rid,)).fetchall():
+            keep = [n for n in _names(row, "question_path") if n != name]
+            conn.execute("UPDATE artifact SET question_path=? WHERE id=?", ("\n".join(keep) or None, row["id"]))
+    _drop_unreferenced(conn, data_dir, [name])
+
+
+def set_files(conn: sqlite3.Connection, rid: int) -> tuple[list[int], list[str]]:
+    """Artifact ids and file names of a set; read before the set is deleted."""
+    rows = conn.execute("SELECT id, path, question_path FROM artifact WHERE result_id=?", (rid,)).fetchall()
+    return [r["id"] for r in rows], [n for r in rows for n in (*_names(r, "path"), *_names(r, "question_path"))]
+
+
+def drop_set_files(conn: sqlite3.Connection, data_dir: Path, ids: list[int], names: list[str]) -> None:
+    """Remove a deleted set's uploads unless another set from the same upload still uses them."""
+    with conn:
+        conn.executemany("DELETE FROM artifact WHERE id=?", [(i,) for i in ids])
+    _drop_unreferenced(conn, data_dir, names)
 
 
 def create_draft(conn: sqlite3.Connection, data_dir: Path, client, text: str, files: list[bytes]) -> tuple[int, dict]:
@@ -148,11 +206,10 @@ def discard(conn: sqlite3.Connection, data_dir: Path, artifact_id: int) -> None:
     row = conn.execute("SELECT * FROM artifact WHERE id=? AND result_id IS NULL", (artifact_id,)).fetchone()
     if not row:
         return
-    for name in (row["path"] or "").split("\n"):
-        if name and safe_name(name):
-            (Path(data_dir) / "uploads" / name).unlink(missing_ok=True)
+    names = [*_names(row, "path"), *_names(row, "question_path")]
     with conn:
         conn.execute("DELETE FROM artifact WHERE id=?", (artifact_id,))
+    _drop_unreferenced(conn, data_dir, names)
 
 
 def parse_topic_lines(text: str) -> list[dict]:
@@ -198,8 +255,8 @@ def link_artifact(conn: sqlite3.Connection, artifact_id: int, result_ids: list[i
     with conn:
         conn.execute("UPDATE artifact SET result_id=?, insights=? WHERE id=?", (result_ids[0], json.dumps(insights), artifact_id))
         for rid in result_ids[1:]:
-            conn.execute("INSERT INTO artifact (result_id, created_at, kind, path, raw_text, extracted, insights) VALUES (?,?,?,?,?,?,NULL)",
-                         (rid, row["created_at"], row["kind"], row["path"], row["raw_text"], row["extracted"]))
+            conn.execute("INSERT INTO artifact (result_id, created_at, kind, path, question_path, raw_text, extracted, insights) VALUES (?,?,?,?,?,?,?,NULL)",
+                         (rid, row["created_at"], row["kind"], row["path"], row["question_path"], row["raw_text"], row["extracted"]))
 
 
 def recent_insights(conn: sqlite3.Connection, limit: int = 5) -> list[dict]:

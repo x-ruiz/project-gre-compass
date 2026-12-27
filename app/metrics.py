@@ -232,3 +232,118 @@ def dashboard(conn, profile, today: date) -> dict:
             "remaining": days_remaining(profile, today), "stale": stale_days(conn, today),
             "cause_share": cause_share(conn, today), "cause_weeks": weekly_causes(conn), "accuracy": accuracy_trend(conn, today),
             "strengths": strengths(conn, today)}
+
+
+# ---- Spec 29: where and why mistakes happen -------------------------------------------------
+
+TIMED_TYPES = ("timed_set", "practice_test", "diagnostic")
+BUDGET = {"quant": 105, "verbal": 90}  # seconds per question
+MIN_POSITION, MIN_OTHER, MIN_QUESTIONS = 8, 5, 10
+BUCKETS = ("First third", "Middle third", "Last third")
+
+
+def _cause_of(e) -> str:
+    from .entry import CAUSES, LEGACY_CAUSE
+    return e["cause"] if e["cause"] in CAUSES else LEGACY_CAUSE.get(e["error_type"], "unclear")
+
+
+def bucket(number: int, total: int) -> int:
+    return min(2, (3 * (number - 1)) // total)
+
+
+def position_stats(conn) -> dict:
+    """Miss rate by third of the set, split by cause. Only sets whose every miss is numbered count."""
+    from .entry import CAUSES
+    sets = conn.execute("SELECT r.id, COALESCE(SUM(s.total),0) AS total, COALESCE(SUM(s.correct),0) AS correct FROM result r"
+                        " JOIN section_result s ON s.result_id=r.id WHERE r.source='entry' GROUP BY r.id").fetchall()
+    rows = [{"label": b, "questions": 0, "misses": 0, "causes": {c: 0 for c in CAUSES}} for b in BUCKETS]
+    used = misses = 0
+    for s in sets:
+        errs = conn.execute("SELECT * FROM error_entry WHERE result_id=?", (s["id"],)).fetchall()
+        total = s["total"]
+        if errs:
+            if any(not e["q_number"] or not e["q_total"] or e["q_number"] > e["q_total"] for e in errs):
+                continue
+            total = max(e["q_total"] for e in errs)
+        elif s["total"] - s["correct"] > 0 or not total:
+            continue  # wrong answers exist but none were recorded: unknown, not zero
+        used += 1
+        for q in range(1, total + 1):
+            rows[bucket(q, total)]["questions"] += 1
+        for e in errs:
+            b = rows[bucket(e["q_number"], e["q_total"])]
+            b["misses"] += 1
+            b["causes"][_cause_of(e)] += 1
+            misses += 1
+    for b in rows:
+        b["rate"] = round(100 * b["misses"] / b["questions"]) if b["questions"] else None
+    return {"buckets": rows, "misses": misses, "sets": used}
+
+
+def back_to_back(conn) -> dict:
+    by: dict[int, set[int]] = defaultdict(set)
+    for e in conn.execute("SELECT result_id, q_number FROM error_entry WHERE q_number IS NOT NULL AND q_total IS NOT NULL AND result_id IS NOT NULL"):
+        by[e["result_id"]].add(e["q_number"])
+    n = sum(len(v) for v in by.values())
+    adj = sum(1 for v in by.values() for q in v if q - 1 in v or q + 1 in v)
+    return {"misses": n, "adjacent": adj, "pct": round(100 * adj / n) if n else None}
+
+
+def timed_split(conn) -> list[dict]:
+    out = []
+    for label, types in (("Timed", TIMED_TYPES), ("Untimed", ("practice_set", "mini_check"))):
+        q = ",".join("?" * len(types))
+        r = conn.execute(f"SELECT COALESCE(SUM(s.correct),0) c, COALESCE(SUM(s.total),0) n FROM section_result s JOIN result r ON r.id=s.result_id"
+                         f" WHERE r.source='entry' AND r.type IN ({q})", types).fetchone()
+        out.append({"label": label, "questions": r["n"], "pct": round(100 * r["c"] / r["n"]) if r["n"] else None})
+    return out
+
+
+def pace_split(conn) -> list[dict]:
+    groups = {"Within budget": [0, 0], "Over budget": [0, 0]}
+    for s in conn.execute("SELECT s.section, s.correct, s.total, s.seconds FROM section_result s JOIN result r ON r.id=s.result_id"
+                          " WHERE r.source='entry' AND s.seconds IS NOT NULL AND s.total > 0"):
+        g = groups["Within budget" if s["seconds"] / s["total"] <= BUDGET.get(s["section"], 105) else "Over budget"]
+        g[0] += s["correct"] or 0
+        g[1] += s["total"]
+    return [{"label": k, "questions": n, "pct": round(100 * c / n) if n else None} for k, (c, n) in groups.items()]
+
+
+def topic_causes(conn, limit: int = 5) -> list[dict]:
+    from .entry import CAUSES
+    by: dict[str, dict[str, int]] = defaultdict(lambda: defaultdict(int))
+    for r in cause_rows(conn):
+        by[r["topic"]][r["cause"]] += 1
+    out = []
+    for t, cs in by.items():
+        n = sum(cs.values())
+        top = max(cs, key=cs.get)
+        out.append({"topic": t, "misses": n, "cause": top, "label": CAUSES[top][0], "pct": round(100 * cs[top] / n)})
+    return sorted([x for x in out if x["misses"] >= 3], key=lambda x: -x["misses"])[:limit]
+
+
+def insights(conn) -> dict:
+    """All Spec 29 metrics plus plain-language findings (each only past its minimum sample)."""
+    from .entry import CAUSES
+    pos, b2b, tm, pace, tc = position_stats(conn), back_to_back(conn), timed_split(conn), pace_split(conn), topic_causes(conn)
+    notes: list[str] = []
+    f, m, l = pos["buckets"]
+    if pos["misses"] >= MIN_POSITION and f["rate"] is not None and l["rate"] is not None:
+        top = max(l["causes"], key=l["causes"].get) if l["misses"] else None
+        if l["rate"] - f["rate"] >= 10:
+            notes.append(f"You miss {l['rate']}% of the last third of a set versus {f['rate']}% of the first third"
+                         + (f"; late misses are mostly “{CAUSES[top][0].lower()}”." if top else "."))
+        elif f["rate"] - l["rate"] >= 10:
+            notes.append(f"You miss {f['rate']}% of the first third versus {l['rate']}% of the last: a slow start, so use the first questions as a warm-up you do not rush.")
+        else:
+            notes.append("Misses are spread evenly across the set; position is not the issue.")
+    if b2b["misses"] >= MIN_OTHER and b2b["pct"] is not None and b2b["pct"] >= 40:
+        notes.append(f"{b2b['pct']}% of your misses sit right next to another miss. After one miss, reset before the next question.")
+    t, u = tm
+    if t["questions"] >= MIN_QUESTIONS and u["questions"] >= MIN_QUESTIONS and u["pct"] - t["pct"] >= 8:
+        notes.append(f"Timed accuracy is {t['pct']}% versus {u['pct']}% untimed: the clock costs you more than the content.")
+    w, o = pace
+    if w["questions"] >= MIN_QUESTIONS and o["questions"] >= MIN_QUESTIONS and w["pct"] is not None and o["pct"] is not None and abs(w["pct"] - o["pct"]) >= 8:
+        notes.append(f"Sets within the time budget score {w['pct']}% versus {o['pct']}% when over it.")
+    return {"position": pos, "b2b": b2b, "timed": tm, "pace": pace, "topic_causes": tc, "notes": notes,
+            "enough_position": pos["misses"] >= MIN_POSITION}

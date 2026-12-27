@@ -23,6 +23,7 @@
 <div class="row"><div><label>Topic</label><select name="s{{ i }}_m{{ j }}_topic">{{ opts(topics, m.topic) }}</select></div>
 <div style="grid-column:span 3"><label>Cause</label><select name="s{{ i }}_m{{ j }}_cause">{% for k, v in causes.items() %}<option value="{{ k }}" {{ 'selected' if m.cause==k }}>{{ v[0] }}</option>{% endfor %}</select></div></div>
 <input type="hidden" name="s{{ i }}_m{{ j }}_ref" value="{{ m.question_ref }}">
+<div class="row"><div><label>Question # in set</label><input name="s{{ i }}_m{{ j }}_qn" value="{{ m.question_number if m.question_number else '' }}" inputmode="numeric" placeholder="e.g. 7"></div></div>
 <label>What happened</label><input name="s{{ i }}_m{{ j }}_what" value="{{ m.what_happened }}"><label>Deep reason</label><input name="s{{ i }}_m{{ j }}_deep" value="{{ m.deep_cause }}">
 <label>Rule for next time</label><input name="s{{ i }}_m{{ j }}_rule" value="{{ m.rule }}">
 <input type="hidden" name="s{{ i }}_m{{ j }}_pattern" value="{{ m.pattern }}"><input type="hidden" name="s{{ i }}_m{{ j }}_trigger" value="{{ m.trigger }}"></div>{% endfor %}{% endif %}
@@ -64,7 +65,8 @@
 <div class="card" style="margin-bottom:16px"><h2>📸 Upload a set</h2>
 <p class="muted">One upload does everything: scores and topics, why each miss happened, faster methods, your lessons, and the study guide. Send screenshots or a PDF (up to 30 pages) of graded sets, tests or any questions. You review it, then it saves with the originals kept.</p>
 <form method="post" action="/log/smart" enctype="multipart/form-data" onsubmit="var b=this.querySelector('button');b.disabled=true;b.textContent='Reading… about a minute';">
-<input type="file" name="files" accept="image/png,image/jpeg,image/webp,image/gif,application/pdf" multiple>
+<label>Graded work (screenshots or PDFs)</label><input type="file" name="files" accept="image/png,image/jpeg,image/webp,image/gif,application/pdf" multiple>
+<label>Question PDFs for these sets (optional, read in the same pass and kept with each set)</label><input type="file" name="question_files" accept="application/pdf" multiple>
 <label>Notes or pasted text (optional)</label><textarea name="text" placeholder="e.g. Did 15 geometry from the OG, got 11, two careless slips, ran out of time on the last 3"></textarea>
 <label>My lessons from this set (one per line, optional)</label><textarea name="lessons" placeholder="e.g. Plug in numbers before doing algebra on comparison questions"></textarea>
 <p><button>Analyze and review</button></p></form></div>
@@ -109,6 +111,10 @@
 {% for t in w.topics %}<span class="chip">{{ t }}</span>{% endfor %}
 {% for k,n in w.errors.items() %}<span class="chip">{{ {'content_gap':'content','careless':'careless','time_out':'time'}[k] }} ×{{ n }}</span>{% endfor %}</div>
 {% for im in w.images %}{% if im.endswith('.pdf') %}<a class="chip" href="/uploads/{{ im }}" target="_blank">📄 PDF</a>{% else %}<a href="/uploads/{{ im }}" target="_blank"><img src="/uploads/{{ im }}" alt="graded set" style="max-width:100%;max-height:120px;border-radius:8px;border:1px solid var(--line);margin-right:6px"></a>{% endif %}{% endfor %}
+{% for q in w.questions %}<span class="chip">📘 <a href="/uploads/{{ q }}" target="_blank">Questions</a>
+<form method="post" action="/log/result/{{ w.id }}/questions/{{ q }}/delete" style="display:inline" onsubmit="return confirm('Remove this question PDF?')"><button class="ghost" title="Remove" style="padding:0 4px">✕</button></form></span>{% endfor %}
+{% if not w.seed %}<form method="post" action="/log/result/{{ w.id }}/questions" enctype="multipart/form-data" style="margin-top:6px"><label class="muted" style="font-size:12px">Add question PDFs</label>
+<input type="file" name="question_files" accept="application/pdf" multiple style="max-width:60%"> <button class="ghost">Attach</button></form>{% endif %}
 </div>{% endfor %}</div>
 </div>
 {% endblock %}

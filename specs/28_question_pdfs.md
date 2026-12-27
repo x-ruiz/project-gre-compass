@@ -2,7 +2,7 @@
 
 | Field | Value |
 | :--- | :--- |
-| **Status** | `Approved` |
+| **Status** | `Implemented` |
 | **Owner** | Xavier Ruiz |
 | **Component** | `app` · Python 3.11+, FastAPI, SQLite |
 | **Archetype / Tier** | HTTP Service (local) · Mini-Spec (`5–10 TCs`) |
@@ -70,7 +70,7 @@ flowchart LR
 | `REQ-02` | Tell the model which files are questions | Avoid treating questions as graded work | Prompt names the count and order of each group |
 | `REQ-03` | Store and link them to saved sets | Find the PDF for any set later | `artifact.question_path`; copied to each set from one upload |
 | `REQ-04` | Show and manage them on a set | See and fix what is attached | Links in Recent work; add and remove routes, no model call |
-| `REQ-05` | Clean up on delete | No orphan files | Deleting a set or discarding a draft removes its question files |
+| `REQ-05` | Clean up on delete | No orphan files | Deleting a set or discarding a draft removes its uploads unless another set from the same upload still uses them |
 
 ---
 
@@ -125,4 +125,4 @@ flowchart LR
 | `TC-003` (`REQ-03`) | Save a two-set upload | Both sets list the question PDF |
 | `TC-004` (`REQ-04`) | Add a PDF to a saved set | Linked, zero model calls |
 | `TC-005` (`REQ-04`) | Non-PDF as question file | Rejected, nothing stored |
-| `TC-006` (`REQ-05`) | Delete a set | Its question files are removed from disk |
+| `TC-006` (`REQ-05`) | Delete a set | Its uploads are removed from disk |

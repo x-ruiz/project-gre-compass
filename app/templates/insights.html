@@ -1,0 +1,25 @@
+{% extends "base.html" %}{% block title %}Insights · GRE Compass{% endblock %}
+{% block content %}
+<h1>Insights</h1><p class="sub">Where and why mistakes happen. Findings appear once there is enough data to trust them.</p>
+{% if d.notes %}<div class="card" style="margin-bottom:16px"><h2>What stands out</h2>{% for n in d.notes %}<p>💡 {{ n }}</p>{% endfor %}</div>{% endif %}
+<div class="grid g2">
+<div class="card"><h2>Misses by position in the set</h2>
+{% if pos_svg %}{{ pos_svg }}<p class="muted" style="margin-top:8px">Share of questions missed in each third, coloured by cause. Based on {{ d.position.misses }} numbered miss{{ 'es' if d.position.misses != 1 }} across {{ d.position.sets }} set{{ 's' if d.position.sets != 1 }}.
+{% if not d.enough_position %} Not enough data yet: {{ min_position }} numbered misses are needed before any conclusion.{% endif %}</p>
+<p>{% for k, c in cause_colors.items() %}<span class="chip"><b style="color:{{ c }}">■</b> {{ causes[k][0] }}</span> {% endfor %}</p>
+{% else %}<p class="muted">No numbered misses yet. New uploads record each miss's question number; you can fix a number while reviewing.</p>{% endif %}</div>
+<div class="card"><h2>Timing</h2>
+{% for g in d.timed %}<div style="display:flex;justify-content:space-between;margin:6px 0"><span>{{ g.label }} sets</span><span class="muted">{% if g.pct is none %}no data{% else %}{{ g.pct }}% · {{ g.questions }} questions{% endif %}</span></div>{% endfor %}
+<h2 style="margin-top:14px">Pace</h2><p class="muted" style="margin:0 0 6px">Budget: 105 s per Quant, 90 s per Verbal question.</p>
+{% for g in d.pace %}<div style="display:flex;justify-content:space-between;margin:6px 0"><span>{{ g.label }}</span><span class="muted">{% if g.pct is none %}no data{% else %}{{ g.pct }}% · {{ g.questions }} questions{% endif %}</span></div>{% endfor %}</div>
+</div>
+<div class="grid g2" style="margin-top:16px">
+<div class="card"><h2>Weak topics and their usual cause</h2>
+{% if not d.topic_causes %}<p class="muted">A topic needs at least 3 recorded misses.</p>{% endif %}
+{% for t in d.topic_causes %}<div style="margin:8px 0"><div style="display:flex;justify-content:space-between"><span><b>{{ t.topic|title }}</b></span><span class="muted">{{ t.misses }} misses</span></div>
+<span class="muted">Mostly “{{ t.label }}” ({{ t.pct }}%)</span></div>{% endfor %}</div>
+<div class="card"><h2>Misses in a row</h2>
+{% if d.b2b.pct is none %}<p class="muted">No numbered misses yet.</p>{% else %}<p style="font-size:28px;margin:0">{{ d.b2b.pct }}%</p>
+<p class="muted">of {{ d.b2b.misses }} numbered misses sit next to another miss.{% if d.b2b.misses < 5 %} Too few to read much into.{% endif %}</p>{% endif %}</div>
+</div>
+{% endblock %}

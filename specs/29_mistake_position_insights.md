@@ -2,7 +2,7 @@
 
 | Field | Value |
 | :--- | :--- |
-| **Status** | `Approved` |
+| **Status** | `Implemented` |
 | **Owner** | Xavier Ruiz |
 | **Component** | `app` · Python 3.11+, FastAPI, SQLite |
 | **Archetype / Tier** | HTTP Service (local) · Mini-Spec (`5–10 TCs`) |
@@ -95,7 +95,7 @@ flowchart LR
 | Miss rate | Misses in bucket ÷ questions in bucket, over eligible sets |
 | Eligible set | Every recorded miss has a number |
 | Back-to-back | Misses whose number is adjacent to another miss in the set |
-| Minimum sample | 8 misses for a position finding, 5 for the others |
+| Minimum sample | 8 numbered misses for position; 5 for back-to-back; 3 per topic; 10 questions per accuracy group |
 
 ### 4.3 Interfaces
 

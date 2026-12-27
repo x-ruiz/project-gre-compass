@@ -14,7 +14,9 @@ def _tool() -> dict:
     sets = json.loads(json.dumps(smart.IMPORT_TOOL["input_schema"]["properties"]["sets"]))
     props = sets["items"]["properties"]
     props.pop("errors", None)
-    props["misses"] = {"type": "array", "description": "one per wrong or guessed question, analyzed per the skill", "items": MISS}
+    miss = {**MISS, "properties": {**MISS["properties"], "question_number": {"type": "integer", "description": "1-based number of the question within its set, 0 if unknown"}},
+            "required": [*MISS["required"], "question_number"]}
+    props["misses"] = {"type": "array", "description": "one per wrong or guessed question, analyzed per the skill", "items": miss}
     sets["items"]["required"] = [r for r in sets["items"]["required"] if r != "errors"] + ["misses"]
     gp = guide.GUIDE_TOOL["input_schema"]["properties"]
     return {"name": "submit_upload", "description": "Submit sets, misses, tips, lessons and the rebuilt sheet.",
@@ -30,7 +32,7 @@ UPLOAD_TOOL = _tool()
 def system_prompt() -> str:
     return (smart.SYSTEM + "\n\n---\nSTUDY GUIDE METHOD (also apply it now):\n" + guide.skill_text()
             + "\n\nFor every wrong or guessed question return one `misses` row in its set: an allowed topic, a `cause` from the list, and the deep reason per the method "
-              "(never a symptom). No visible way to tell which were wrong: leave `misses` empty. Return `tips` only from visible work, `lessons_found` verbatim from the documents, "
+              "(never a symptom). Set `question_number` to the question's 1-based number within its set (0 if you cannot tell). No visible way to tell which were wrong: leave `misses` empty. Return `tips` only from visible work, `lessons_found` verbatim from the documents, "
               "and the full rebuilt `sheet`. Reuse existing pattern names exactly. Causes: concept_gap (didn't know how), method_choice (slow or wrong method), misread, "
               "slip (calculation), time_pressure, trap (fell for a trap answer), unclear.")
 
@@ -42,12 +44,18 @@ def validate(out: dict) -> list[str]:
     return v
 
 
-def create_draft(conn: sqlite3.Connection, data_dir: Path, client, text: str, lessons: str, files: list[bytes]) -> tuple[int, dict]:
-    images, saved = smart.read_files(files)
+def create_draft(conn: sqlite3.Connection, data_dir: Path, client, text: str, lessons: str, files: list[bytes],
+                 question_files: list[bytes] = ()) -> tuple[int, dict]:
+    images, saved = smart.read_files([*files, *question_files])  # one cap and one set of limits for both groups
+    n = len(files)
+    if any(ext != "pdf" for _, ext in saved[n:]):
+        raise smart.SmartError("question files must be PDFs")
     if not images and not text.strip() and not lessons.strip():
         raise smart.SmartError("add a PDF or screenshot, or paste some notes")
+    where = (f"\n\nFILES: the first {n} attached file(s) are the learner's graded work; the last {len(images) - n} are the QUESTION PDFs for the same sets. "
+             "Use the questions to judge why each miss happened and to number it. Never copy question text into any output.") if len(images) > n else ""
     user = ("LEARNER NOTES (may be empty):\n" + (text.strip() or "(none)") + smart.context_text(conn) + "\n\n"
-            + guide.user_text(conn, lessons))
+            + guide.user_text(conn, lessons) + where)
     problems: list[str] = []
     for _ in range(2):
         prompt = user if not problems else user + "\n\nFix these problems and return the full JSON again:\n- " + "\n- ".join(problems)
@@ -63,7 +71,7 @@ def create_draft(conn: sqlite3.Connection, data_dir: Path, client, text: str, le
     else:
         raise ai.PlanInvalid(problems)
     out["lessons_typed"] = [x.strip() for x in lessons.splitlines() if x.strip()][:50]
-    return smart.store_draft(conn, data_dir, out, text, saved), out
+    return smart.store_draft(conn, data_dir, out, text, saved[:n], saved[n:]), out
 
 
 def misses_from_form(form: dict, i: int) -> list[dict]:
@@ -75,7 +83,11 @@ def misses_from_form(form: dict, i: int) -> list[dict]:
         topic, cause = g("topic").lower(), g("cause")
         if topic not in entry.TOPICS or cause not in entry.CAUSES:
             raise entry.EntryError({"miss": f"{g('ref') or 'a miss'}: pick a topic and a cause"})
-        rows.append({"question_ref": g("ref"), "topic": topic, "cause": cause, "what_happened": g("what"), "deep_cause": g("deep"),
+        try:
+            qn = int(g("qn") or 0)
+        except ValueError:
+            qn = 0
+        rows.append({"question_number": qn, "question_ref": g("ref"), "topic": topic, "cause": cause, "what_happened": g("what"), "deep_cause": g("deep"),
                      "pattern": g("pattern").lower(), "trigger": g("trigger"), "rule": g("rule")})
     return rows
 
