@@ -1,6 +1,6 @@
 {% extends "base.html" %}{% block title %}Trophies · GRE Compass{% endblock %}
-{% block content %}
-<h1>Trophy case</h1><p class="sub">Level {{ xp.level }} · {{ xp.xp }} XP</p>
+{% block hero %}<header class="hero"><h1>Trophy case</h1><p class="sub">Level {{ xp.level }} · {{ xp.xp }} XP</p></header>{% endblock %}{% block content %}
+
 <div class="bar" style="margin-bottom:20px"><i style="width:{{ (xp.frac*100)|round }}%"></i></div>
 {% if nxt %}<div class="card" style="margin-bottom:16px"><span class="pill">Next within reach</span>
 <h2 style="margin-top:8px">{{ nxt.icon }} {{ nxt.name }}</h2><p class="muted">{{ nxt.desc }}</p>

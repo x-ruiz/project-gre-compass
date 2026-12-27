@@ -1,6 +1,6 @@
 {% extends "base.html" %}{% block title %}Profile · GRE Compass{% endblock %}
-{% block content %}
-<h1>Your profile</h1><p class="sub">Upload your profile markdown. It seeds your baseline.</p>
+{% block hero %}<header class="hero"><h1>Your profile</h1><p class="sub">Upload your profile markdown. It seeds your baseline.</p></header>{% endblock %}{% block content %}
+
 {% if ok %}<div class="ok">Profile imported. Baseline seeded.</div>{% endif %}
 {% if reset %}<div class="ok">Reset done. Backup saved as <code>data/backups/{{ reset }}</code>.</div>{% endif %}
 {% if errors %}<div class="err"><b>That did not work:</b><ul>{% for k,v in errors.items() %}<li><b>{{ k }}</b>: {{ v }}</li>{% endfor %}</ul></div>{% endif %}
