@@ -1,9 +1,19 @@
 <!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>{% block title %}GRE Compass{% endblock %}</title><link rel="stylesheet" href="/static/style.css">{% block head %}{% endblock %}</head>
-<body><nav><a class="brand" href="/" style="padding-left:0">GRE Compass</a>
-{% for href,label in [("/","Dashboard"),("/log","Log"),("/insights","Insights"),("/trophies","Trophies"),("/guide","Guide"),("/coach","Coach"),("/profile","Profile")] %}
-<a href="{{ href }}" class="{{ 'on' if path==href else '' }}">{{ label }}</a>{% endfor %}{% if user %}<span class="muted" style="margin-left:auto;font-size:12px;padding-right:8px">{{ user.email }}</span><form method="post" action="/auth/logout" style="display:inline"><button class="ghost" style="padding:2px 8px;font-size:12px">Sign out</button></form>{% endif %}</nav>
-<main>{% block content %}{% endblock %}</main>
+<title>{% block title %}GRE Compass{% endblock %}</title><link rel="stylesheet" href="/static/style.css?v=32">{% block head %}{% endblock %}</head>
+<body>
+{% set navitems=[("/","Dashboard"),("/log","Log"),("/insights","Insights"),("/trophies","Trophies"),("/guide","Guide"),("/coach","Coach"),("/profile","Profile")] %}
+{% set ns=namespace(title="GRE Compass") %}{% for href,label in navitems %}{% if path==href %}{% set ns.title=label %}{% endif %}{% endfor %}
+<nav class="gnav"><a class="brand" href="/">🧭 GRE Compass</a>
+{% for href,label in navitems %}<a href="{{ href }}" class="{{ 'on' if path==href else '' }}">{{ label }}</a>{% endfor %}
+{% if user %}<span class="acct"><span class="muted">{{ user.email }}</span><form method="post" action="/auth/logout" style="display:inline"><button class="link">Sign out</button></form></span>{% endif %}</nav>
+<div class="lnav"><b>{{ ns.title }}</b><span class="lact"><a href="/log">Upload a set</a><a href="/guide">Guide</a><a class="btn sm" href="/insights">Insights</a></span></div>
+{% block hero %}{% endblock %}
+<main><div class="wrap">{% block content %}{% endblock %}</div></main>
+<footer class="foot"><div class="wrap"><div class="fcols">
+<div><h4>Explore</h4><a href="/">Dashboard</a><a href="/log">Log</a><a href="/insights">Insights</a><a href="/trophies">Trophies</a></div>
+<div><h4>Study</h4><a href="/guide">Guide</a><a href="/guide.md">Download markdown</a><a href="/coach">Weekly coach</a></div>
+<div><h4>Account</h4><a href="/profile">Profile and reset</a>{% if user %}<span class="muted">{{ user.email }}</span>{% endif %}</div></div>
+<p class="fine">GRE Compass runs on your machine. Your practice data stays in your local database.</p></div></footer>
 {% if celebrate %}<div class="celebrate" id="cel"><div class="box"><div style="font-size:48px">🏆</div>
 {% for t in celebrate %}<h1>{{ t.name }}</h1><p class="muted">{{ t.desc }}</p>{% endfor %}
 <form method="post" action="/trophies/seen"><button>Nice!</button></form></div></div>

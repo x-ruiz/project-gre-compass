@@ -1,6 +1,6 @@
 {% extends "base.html" %}{% block title %}Coach · GRE Compass{% endblock %}
-{% block content %}
-<h1>Weekly coaching</h1><p class="sub">The coach reads your numbers, tells you what changed, and what to change.</p>
+{% block hero %}<header class="hero"><h1>Weekly coaching</h1><p class="sub">The coach reads your numbers, tells you what changed, and what to change.</p></header>{% endblock %}{% block content %}
+
 {% if error %}<div class="err">{{ error }}</div>{% endif %}
 {% if stale is none or stale >= 5 %}<div class="err">📝 Send me your latest numbers: {% if stale is none %}no scores logged yet{% else %}last score was {{ stale }} days ago{% endif %}. <a href="/log">Log a set</a> first for sharper coaching.</div>{% endif %}
 <div class="card" style="margin-bottom:16px"><form method="post" action="/coach/weekly"><button>Run weekly review</button>

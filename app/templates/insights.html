@@ -1,6 +1,6 @@
 {% extends "base.html" %}{% block title %}Insights · GRE Compass{% endblock %}
-{% block content %}
-<h1>Insights</h1><p class="sub">Why you miss questions, set by set and across all sets. Findings appear once there is enough data to trust them.</p>
+{% block hero %}<header class="hero"><h1>Insights</h1><p class="sub">Why you miss questions, set by set and across all sets. Findings appear once there is enough data to trust them.</p></header>{% endblock %}{% block content %}
+
 <p><a class="chip {{ 'good' if view=='sets' }}" href="/insights?view=sets">By set</a> <a class="chip {{ 'good' if view=='all' }}" href="/insights">All sets</a></p>
 {% if view == 'sets' %}
 {% if not sets %}<div class="card"><p class="muted">No sets yet. <a href="/log">Upload one</a> and the analysis of each question you missed appears here.</p></div>{% else %}
