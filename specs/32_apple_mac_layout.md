@@ -18,7 +18,7 @@
 Re-lay every page after apple.com/mac: a slim global bar, a sticky local bar with the page title and its actions, a large centered hero headline, a black canvas with a raised gray footer band, big rounded product-style tiles with oversized numbers, "Learn more ›" text links, and a multi-column footer. Behavior and data stay the same.
 
 ### Key Design Decisions
-- **Page anatomy:** Global bar, local bar, hero, bands, footer, shared by all pages through `base.html`.
+- **Page anatomy:** Global bar, local bar, hero, tiles, footer, shared by all pages through `base.html`.
 - **Hero per page:** The existing page title and subtitle become the centered hero; the dashboard hero adds the days-to-test count and one call to action.
 - **Tiles, not boxes:** Cards become tiles with a small eyebrow label, a large figure or headline, and a text link.
 - **Black canvas, gray footer band:** Content is centered at 1024 px on black; the footer is a full-width raised gray band.
