@@ -36,6 +36,12 @@
 {% if m.rule %}<p style="margin:6px 0"><b>Next time:</b> {{ m.rule }}</p>{% endif %}{% if m.gid %}<a class="chip" href="/guide#entries">Wrong? Correct it</a>{% endif %}</div>{% endfor %}</div>{% endif %}
 
 {% if s.tips %}<div class="tile wide" style="margin-top:16px"><h2>⏱ Faster methods</h2>{% for t in s.tips %}<p><b>{{ t.question_ref }}</b>: {{ t.faster_way }} <span class="muted">(~{{ t.seconds_saved }} s)</span></p>{% endfor %}</div>{% endif %}
+{% if not s.baseline %}<div class="tile wide" style="margin-top:16px"><h2>Manage</h2>
+{% if s.questions %}<div class="chips">{% for q in s.questions %}<span class="chip">📘 <a href="/uploads/{{ q }}" target="_blank">Questions</a>
+<form method="post" action="/log/result/{{ s.id }}/questions/{{ q }}/delete?back=sets" style="display:inline" onsubmit="return confirm('Remove this question PDF?')"><button class="ghost" title="Remove" style="padding:0 6px">✕</button></form></span>{% endfor %}</div>{% endif %}
+<form method="post" action="/log/result/{{ s.id }}/questions?back=sets" enctype="multipart/form-data"><label>Add question PDFs</label>
+<input type="file" name="question_files" accept="application/pdf" multiple> <p><button class="ghost">Attach</button></p></form>
+<form method="post" action="/log/result/{{ s.id }}/delete?back=sets" onsubmit="return confirm('Delete this set and its analysis?')"><button class="ghost" style="color:var(--bad)">Delete this set</button></form></div>{% endif %}
 {% if s.work or s.questions %}<div class="tile wide" style="margin-top:16px"><h2>Files</h2><div class="chips">
 {% for w in s.work %}<a class="chip" href="/uploads/{{ w }}" target="_blank">📄 Graded work</a>{% endfor %}{% for q in s.questions %}<a class="chip" href="/uploads/{{ q }}" target="_blank">📘 Questions</a>{% endfor %}</div></div>{% endif %}
 {% endblock %}

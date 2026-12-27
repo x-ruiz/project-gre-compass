@@ -70,7 +70,7 @@ def create_app(data_dir: Path | None = None, settings: auth.Settings | None = No
     # ---- Spec 02: data entry ----
     def log_ctx(**extra):
         latest = conn.execute("SELECT id, date, type FROM result ORDER BY date DESC, id DESC LIMIT 12").fetchall()
-        base = dict(topics=entry.TOPICS, rows=entry.SECTION_ROWS, types=entry.TYPES, recent=latest, feed=entry.recent_work(conn),
+        base = dict(topics=entry.TOPICS, rows=entry.SECTION_ROWS, types=entry.TYPES, recent=latest,
                     errors={}, prefill={}, ok=None, draft=None, err_text=None, causes=entry.CAUSES)
         base.update(extra)
         return base
@@ -138,6 +138,10 @@ def create_app(data_dir: Path | None = None, settings: auth.Settings | None = No
         _after_write(app)
         return RedirectResponse("/log?ok=Set+saved", status_code=303)
 
+    def back_to(request: Request) -> bool:
+        """True when the form came from a set page (`?back=sets`), so the redirect returns there."""
+        return request.query_params.get("back") == "sets"
+
     @app.post("/log/result/{rid}/delete")
     def log_delete(request: Request, rid: int):
         try:
@@ -148,7 +152,7 @@ def create_app(data_dir: Path | None = None, settings: auth.Settings | None = No
             raise HTTPException(404, "result not found") from None
         except entry.EntryError as e:
             return render(request, "log.html", status=422, **log_ctx(errors=e.errors))
-        return RedirectResponse("/log?ok=Entry+deleted", status_code=303)
+        return RedirectResponse("/sets" if back_to(request) else "/log?ok=Entry+deleted", status_code=303)
 
     def _topic_rows(x) -> list[dict]:
         if isinstance(x, str):
@@ -249,15 +253,15 @@ def create_app(data_dir: Path | None = None, settings: auth.Settings | None = No
             raise HTTPException(404, "result not found") from None
         except smart.SmartError as e:
             return render(request, "log.html", status=e.status, **log_ctx(errors={"question PDFs": e.message}))
-        return RedirectResponse("/log?ok=Question+PDFs+added", status_code=303)
+        return RedirectResponse(f"/sets/{rid}" if back_to(request) else "/log?ok=Question+PDFs+added", status_code=303)
 
     @app.post("/log/result/{rid}/questions/{name}/delete")
-    def log_questions_delete(rid: int, name: str):
+    def log_questions_delete(request: Request, rid: int, name: str):
         try:
             smart.remove_question_pdf(conn, app.state.data_dir, rid, name)
         except LookupError:
             raise HTTPException(404, "file not found") from None
-        return RedirectResponse("/log?ok=Question+PDF+removed", status_code=303)
+        return RedirectResponse(f"/sets/{rid}" if back_to(request) else "/log?ok=Question+PDF+removed", status_code=303)
 
     @app.get("/uploads/{name}")
     def uploads(name: str):

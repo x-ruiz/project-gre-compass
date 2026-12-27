@@ -20,7 +20,7 @@ def test_quick_set_stores_everything(seeded):  # TC-001, TC-002
     assert (r["type"], r["label"], r["focus_topic"]) == ("practice_set", "OG Quant Practice Set 3", "geometry")
     assert tuple(c.execute("SELECT correct,total,seconds FROM section_result WHERE result_id=?", (r["id"],)).fetchone()) == (11, 15, 1500)
     assert tuple(c.execute("SELECT topic,correct,total FROM topic_result").fetchone()) == ("geometry", 11, 15)
-    assert "OG Quant Practice Set 3" in seeded.get("/log").text
+    assert "OG Quant Practice Set 3" in seeded.get("/sets").text
 
 
 def test_topic_accuracy_sums_topic_rows(seeded):  # TC-003
@@ -44,8 +44,10 @@ def test_misses_cannot_exceed_wrong_answers(seeded):  # TC-005
 
 def test_feed_shows_score_percent_and_pace(seeded):  # TC-006
     quick(seeded)
-    html = seeded.get("/log").text
-    assert "11/15 · 73%" in html and "100 s/q" in html and "careless ×2" in html
+    rid = conn_of(seeded).execute("SELECT id FROM result WHERE source='entry'").fetchone()[0]
+    assert "73%" in seeded.get("/sets").text and "Recent work" not in seeded.get("/log").text
+    html = seeded.get(f"/sets/{rid}").text
+    assert "11/15" in html and "100 seconds per question" in html
 
 
 def test_delete_entry(seeded):  # TC-007

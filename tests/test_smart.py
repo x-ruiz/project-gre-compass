@@ -70,7 +70,7 @@ def test_confirm_saves_topics_and_errors_and_links_evidence(seeded):  # TC-005, 
     assert sorted(tuple(r) for r in c.execute("SELECT topic,error_type FROM error_entry")) == [("algebra", "content_gap"), ("geometry", "careless")]
     art = c.execute("SELECT * FROM artifact").fetchone()
     assert art["result_id"] is not None
-    html = seeded.get("/log").text
+    html = seeded.get(f"/sets/{art['result_id']}").text
     assert f"/uploads/{art['path']}" in html
     assert seeded.get(f"/uploads/{art['path']}").status_code == 200
 

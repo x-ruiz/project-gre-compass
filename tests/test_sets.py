@@ -32,3 +32,12 @@ def test_baseline_notes_missing_data(seeded):  # TC-005
     rid = conn_of(seeded).execute("SELECT id FROM result WHERE source='seed'").fetchone()[0]
     t = seeded.get(f"/sets/{rid}").text
     assert "By section" in t and "No question-level data" in t
+
+
+def test_manage_from_set_page(seeded):  # TC-003
+    save_one(seeded)
+    rid = conn_of(seeded).execute("SELECT id FROM result WHERE label='OG PS 3'").fetchone()[0]
+    assert "Delete this set" in seeded.get(f"/sets/{rid}").text and "Delete this set" not in seeded.get("/sets/" + str(
+        conn_of(seeded).execute("SELECT id FROM result WHERE source='seed'").fetchone()[0])).text
+    r = seeded.post(f"/log/result/{rid}/delete?back=sets", follow_redirects=False)
+    assert r.status_code == 303 and r.headers["location"] == "/sets"
