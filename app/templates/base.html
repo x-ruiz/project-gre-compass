@@ -1,12 +1,10 @@
 <!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>{% block title %}GRE Compass{% endblock %}</title><link rel="stylesheet" href="/static/style.css?v=32">{% block head %}{% endblock %}</head>
+<title>{% block title %}GRE Compass{% endblock %}</title><link rel="icon" href="/static/logo.svg" type="image/svg+xml"><link rel="stylesheet" href="/static/style.css?v=33">{% block head %}{% endblock %}</head>
 <body>
 {% set navitems=[("/","Dashboard"),("/log","Log"),("/insights","Insights"),("/trophies","Trophies"),("/guide","Guide"),("/coach","Coach"),("/profile","Profile")] %}
-{% set ns=namespace(title="GRE Compass") %}{% for href,label in navitems %}{% if path==href %}{% set ns.title=label %}{% endif %}{% endfor %}
-<nav class="gnav"><a class="brand" href="/">🧭 GRE Compass</a>
-{% for href,label in navitems %}<a href="{{ href }}" class="{{ 'on' if path==href else '' }}">{{ label }}</a>{% endfor %}
-{% if user %}<span class="acct"><span class="muted">{{ user.email }}</span><form method="post" action="/auth/logout" style="display:inline"><button class="link">Sign out</button></form></span>{% endif %}</nav>
-<div class="lnav"><b>{{ ns.title }}</b><span class="lact"><a href="/log">Upload a set</a><a href="/guide">Guide</a><a class="btn sm" href="/insights">Insights</a></span></div>
+<nav class="gnav"><a class="brand" href="/"><img src="/static/logo.svg" alt="" width="28" height="28">GRE Compass</a>
+<span class="links">{% for href,label in navitems %}<a href="{{ href }}" class="{{ 'on' if path==href else '' }}">{{ label }}</a>{% endfor %}
+{% if user %}<form method="post" action="/auth/logout" style="display:inline"><button class="link" title="{{ user.email }}">Sign out</button></form>{% endif %}</span></nav>
 {% block hero %}{% endblock %}
 <main><div class="wrap">{% block content %}{% endblock %}</div></main>
 <footer class="foot"><div class="wrap"><div class="fcols">
