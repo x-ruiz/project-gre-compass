@@ -60,11 +60,7 @@ details.notes{margin-top:16px}details summary{cursor:pointer;color:var(--accent)
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 
 /* Apple Mac-page layout (Spec 32) */
-nav.gnav a.on{background:none;color:#fff;font-weight:600}nav.gnav .brand{font-size:13px}
 .acct{margin-left:auto;display:flex;align-items:center;gap:10px}button.link{background:none;color:var(--accent);padding:0;font-size:12px;border-radius:0}button.link:hover{background:none;text-decoration:underline}
-.lnav{position:sticky;top:44px;z-index:5;display:flex;align-items:center;justify-content:space-between;gap:12px;padding:0 max(22px,calc((100vw - 1024px)/2 + 22px));min-height:52px;background:rgba(0,0,0,.72);-webkit-backdrop-filter:saturate(180%) blur(20px);backdrop-filter:saturate(180%) blur(20px);border-bottom:1px solid rgba(255,255,255,.1)}
-.lnav b{font-size:21px;font-weight:600;letter-spacing:-.02em}.lact{display:flex;align-items:center;gap:20px;font-size:12px}.lact a{color:#d2d2d7}.lact a:hover{color:#fff;text-decoration:none}
-a.btn.sm{padding:4px 12px;font-size:12px;color:#fff}.lact a.btn.sm:hover{color:#fff}
 .hero{text-align:center;padding:96px 22px 72px;max-width:980px;margin:0 auto}
 .hero h1{font-size:clamp(40px,7vw,80px);line-height:1.05;font-weight:600;letter-spacing:-.04em;margin:0 0 14px}
 .hero .sub{margin:0 auto 28px;font-size:clamp(19px,2.6vw,28px);line-height:1.18;font-weight:400;max-width:720px}
@@ -85,5 +81,13 @@ main>.wrap{padding-top:8px}
 .fcols{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:24px;padding-bottom:20px;border-bottom:1px solid var(--line)}
 .fcols h4{margin:0 0 10px;color:#d2d2d7;font-size:12px;font-weight:600}.fcols a,.fcols span{display:block;margin:6px 0;color:var(--muted)}.fcols a:hover{color:#fff}
 .fine{margin:16px 0 0}
-@media(max-width:600px){.hero{padding:56px 18px 40px}.lnav b{font-size:17px}.lact a:not(.btn){display:none}.tile{padding:26px 22px;min-height:0}}
+@media(max-width:600px){.hero{padding:56px 18px 40px}.tile{padding:26px 22px;min-height:0}}
 @media print{.gnav,.lnav,.foot{display:none}}
+
+/* single bar (Spec 33) */
+nav.gnav{position:sticky;top:0;min-height:52px;font-size:13px;justify-content:space-between;gap:16px;background:rgba(0,0,0,.72);border-bottom:1px solid rgba(255,255,255,.1);flex-wrap:nowrap}
+nav.gnav .brand{display:flex;align-items:center;gap:10px;margin:0;padding:0;font-size:21px;font-weight:600;letter-spacing:-.02em;color:#fff;white-space:nowrap}
+nav.gnav .brand:hover{text-decoration:none}nav.gnav .brand img{border-radius:7px}
+nav.gnav .links{display:flex;align-items:center;gap:2px;overflow-x:auto;scrollbar-width:none}nav.gnav .links::-webkit-scrollbar{display:none}
+nav.gnav .links a{white-space:nowrap;font-size:13px}button.link{margin-left:8px;white-space:nowrap}
+@media(max-width:700px){nav.gnav .brand{font-size:17px}nav.gnav .brand img{width:24px;height:24px}}
