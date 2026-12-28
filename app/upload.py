@@ -22,6 +22,9 @@ def _tool() -> dict:
     return {"name": "submit_upload", "description": "Submit sets, misses, tips, lessons and the rebuilt sheet.",
             "input_schema": {"type": "object", "properties": {
                 "sets": sets, "insights": smart.IMPORT_TOOL["input_schema"]["properties"]["insights"],
+                "full_test": {"type": "object", "description": "only when the sets are sections of one official full test; 0 for scores not shown", "properties": {
+                    "name": {"type": "string"}, "date": {"type": "string"}, "scaled_quant": {"type": "integer"}, "scaled_verbal": {"type": "integer"},
+                    "scaled_writing": {"type": "number"}}},
                 "tips": gp["tips"], "lessons_found": gp["lessons_found"], "sheet": gp["sheet"]},
                 "required": ["sets", "insights", "tips", "lessons_found", "sheet"]}}
 

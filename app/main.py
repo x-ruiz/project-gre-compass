@@ -3,7 +3,7 @@ from datetime import date
 from pathlib import Path
 
 from fastapi import FastAPI, File, Form, HTTPException, Request, UploadFile
-from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, RedirectResponse
+from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, PlainTextResponse, RedirectResponse
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 
@@ -164,7 +164,10 @@ def create_app(data_dir: Path | None = None, settings: auth.Settings | None = No
 
     def _draft(aid: int, out: dict) -> dict:
         out = {**out, "sets": [{**s, "topics": _topic_rows(s.get("topics"))} for s in out["sets"]]}
-        return {"id": aid, "sets": out["sets"], "insights": out.get("insights", []), "tips": out.get("tips", []),
+        ft = out.get("full_test") or {}
+        full = {"name": ft.get("name") or "", "date": ft.get("date") or "", "quant": ft.get("scaled_quant") or "", "verbal": ft.get("scaled_verbal") or "",
+                "writing": ft.get("scaled_writing") or ""}
+        return {"id": aid, "sets": out["sets"], "full": full, "insights": out.get("insights", []), "tips": out.get("tips", []),
                 "lessons": [*out.get("lessons_typed", []), *out.get("lessons_found", [])]}
 
     @app.post("/log/smart", response_class=HTMLResponse)
@@ -214,6 +217,16 @@ def create_app(data_dir: Path | None = None, settings: auth.Settings | None = No
                 all_misses.append(ms)
             except entry.EntryError as e:
                 errs.update({f"set {i + 1} {k}": v for k, v in e.errors.items()})
+        ft = {k: (form.get("ft_" + k) or "").strip() for k in ("name", "date", "quant", "verbal", "writing")}
+        tests = [j for j, c in enumerate(cleans) if c["type"] == "practice_test"]
+        if tests and not errs:
+            try:
+                merged, mm = smart.merge_full_test([cleans[j] for j in tests], [all_misses[j] for j in tests], ft)
+                keep = [j for j in range(len(cleans)) if j not in tests]
+                cleans = [cleans[j] for j in keep if j < tests[0]] + [merged] + [cleans[j] for j in keep if j > tests[0]]
+                all_misses = [all_misses[j] for j in keep if j < tests[0]] + [mm] + [all_misses[j] for j in keep if j > tests[0]]
+            except entry.EntryError as e:
+                errs.update({f"full test {k}": v for k, v in e.errors.items()})
         if errs or not cleans:
             sets = [{**{k: form.get(f"s{i}_{k}", "") for k in ("source", "date", "section", "kind", "total", "correct", "unanswered", "minutes", "errors")},
                      "topics": _topic_rows(form.get(f"s{i}_topics", "")),
@@ -221,7 +234,7 @@ def create_app(data_dir: Path | None = None, settings: auth.Settings | None = No
                                 ("deep_cause", "deep"), ("pattern", "pattern"), ("trigger", "trigger"), ("rule", "rule"))}
                                 for j in range(int(form.get(f"s{i}_nm", 0) or 0))]} for i in range(n)]
             return render(request, "log.html", status=422, **log_ctx(errors=errs or {"save": "keep at least one set"},
-                          draft={"id": aid, "sets": sets, "insights": [x for x in (form.get("insights") or "").splitlines() if x.strip()], "raw": True}))
+                          draft={"id": aid, "sets": sets, "full": ft, "insights": [x for x in (form.get("insights") or "").splitlines() if x.strip()], "raw": True}))
         rids = [entry.save_result(conn, c) for c in cleans]
         for rid, ms in zip(rids, all_misses):
             upload.save_guide(conn, rid, ms)
@@ -233,6 +246,18 @@ def create_app(data_dir: Path | None = None, settings: auth.Settings | None = No
         smart.link_artifact(conn, aid, rids, [x.strip() for x in (form.get("insights") or "").splitlines() if x.strip()])
         _after_write(app)
         return RedirectResponse(f"/log?ok={len(rids)}+set(s)+imported", status_code=303)
+
+    @app.post("/sets/{rid}/scores")
+    async def set_scores(request: Request, rid: int):
+        form = dict((await request.form()).items())
+        try:
+            entry.set_scaled(conn, rid, form)
+        except LookupError:
+            raise HTTPException(404, "result not found") from None
+        except entry.EntryError as e:
+            return PlainTextResponse("; ".join(f"{k}: {v}" for k, v in e.errors.items()), status_code=422)
+        _after_write(app)
+        return RedirectResponse(f"/sets/{rid}", status_code=303)
 
     @app.post("/log/smart/discard")
     async def log_smart_discard(request: Request):

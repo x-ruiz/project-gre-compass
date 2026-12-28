@@ -410,7 +410,7 @@ def set_cards(conn) -> list[dict]:
         correct = sum(s["correct"] or 0 for s in secs)
         misses = conn.execute("SELECT COUNT(*) FROM error_entry WHERE result_id=?", (r["id"],)).fetchone()[0]
         out.append({"id": r["id"], "date": r["date"], "type": r["type"], "label": r["label"] or r["type"].replace("_", " ").title(),
-                    "baseline": r["source"] == "seed", "correct": correct, "total": total, "pct": round(100 * correct / total) if total else None,
+                    "scaled": {k: r["scaled_" + k] for k in ("quant", "verbal") if r["scaled_" + k] is not None}, "baseline": r["source"] == "seed", "correct": correct, "total": total, "pct": round(100 * correct / total) if total else None,
                     "misses": misses, "group": set_group(r["type"], {s["section"] for s in secs})})
     return out
 
