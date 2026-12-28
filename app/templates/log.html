@@ -11,6 +11,7 @@
 <form method="post" action="/log/smart/save">
 {% if draft.sets|selectattr('kind','equalto','practice_test')|list %}<div class="bcard"><b>Official full test</b>
 <p class="muted" style="margin:2px 0 6px">The sections below are saved together as one test. Enter the official scaled scores from your score report; they drive your latest score and trend. Leave blank if you do not have them yet, you can add them later on the set page.</p>
+{% if draft.full.found %}<p class="good" style="margin:0 0 6px">Scaled scores were read from your upload. Check them against your score report.</p>{% elif not draft.raw %}<p class="warn" style="margin:0 0 6px">No score report was found in this upload, so the scores are empty. Add the score-report page and analyze again, or type them here.</p>{% endif %}
 <div class="row"><div><label>Test name</label><input name="ft_name" value="{{ draft.full.name }}"></div><div><label>Date</label><input type="date" name="ft_date" value="{{ draft.full.date }}"></div>
 <div><label>Scaled Quant</label><input name="ft_quant" inputmode="numeric" placeholder="130–170" value="{{ draft.full.quant }}"></div>
 <div><label>Scaled Verbal</label><input name="ft_verbal" inputmode="numeric" placeholder="130–170" value="{{ draft.full.verbal }}"></div>
@@ -42,7 +43,7 @@
 <div class="card" style="margin-bottom:16px"><h2>📸 Upload a set</h2>
 <p class="muted">One upload does everything: scores, topics, why each question was missed, faster methods and your study guide. You check the facts, then save.</p>
 <form method="post" action="/log/smart" enctype="multipart/form-data" onsubmit="var b=this.querySelector('button');b.disabled=true;b.textContent='Analyzing… about a minute';">
-<div class="bcard" style="margin:8px 0"><b>1 · Your graded set</b><p class="muted" style="margin:2px 0 6px">Screenshots or a PDF showing which questions you got right and wrong, and your work if you have it.</p>
+<div class="bcard" style="margin:8px 0"><b>1 · Your graded set</b><p class="muted" style="margin:2px 0 6px">Screenshots or a PDF showing which questions you got right and wrong, and your work if you have it. For a full test, include the score-report page so your scaled scores are read automatically.</p>
 <input type="file" name="files" accept="image/png,image/jpeg,image/webp,image/gif,application/pdf" multiple></div>
 <div class="bcard" style="margin:8px 0"><b>2 · The questions <span class="muted">(optional)</span></b><p class="muted" style="margin:2px 0 6px">The PDF of the questions themselves. It helps the analysis and is kept with the set.</p>
 <input type="file" name="question_files" accept="application/pdf" multiple></div>

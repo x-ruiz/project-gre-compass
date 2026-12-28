@@ -167,6 +167,7 @@ def create_app(data_dir: Path | None = None, settings: auth.Settings | None = No
         ft = out.get("full_test") or {}
         full = {"name": ft.get("name") or "", "date": ft.get("date") or "", "quant": ft.get("scaled_quant") or "", "verbal": ft.get("scaled_verbal") or "",
                 "writing": ft.get("scaled_writing") or ""}
+        full["found"] = bool(full["quant"] or full["verbal"])
         return {"id": aid, "sets": out["sets"], "full": full, "insights": out.get("insights", []), "tips": out.get("tips", []),
                 "lessons": [*out.get("lessons_typed", []), *out.get("lessons_found", [])]}
 

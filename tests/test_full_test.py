@@ -71,3 +71,30 @@ def test_practice_set_untouched_beside_test(seeded):  # TC-004
     seeded.post("/log/smart/save", data=f)
     kinds = sorted(r["type"] for r in conn_of(seeded).execute("SELECT type FROM result WHERE source='entry'"))
     assert kinds == ["practice_set", "practice_test"]
+
+
+REPORT = "Verbal Reasoning Score 158\nQuantitative Reasoning Score 163\nAnalytical Writing Score 4.5"
+
+
+def draft_page(c, ft, **data):
+    out = {**OUT, "sets": [{**SET, "kind": "practice_test"}], "full_test": ft}
+    return go(c, FakeAI(out), **data).text
+
+
+def test_scaled_scores_prefilled_from_model(seeded):  # TC-001 (Spec 38)
+    t = draft_page(seeded, {"name": "POWERPREP Test 1", "date": "", "scaled_quant": 163, "scaled_verbal": 158, "scaled_writing": 4.5})
+    assert 'name="ft_quant" inputmode="numeric" placeholder="130–170" value="163"' in t and 'value="158"' in t and "read from your upload" in t
+
+
+def test_scaled_scores_from_pasted_report(seeded):  # TC-002
+    t = draft_page(seeded, {"name": "T", "date": "", "scaled_quant": 0, "scaled_verbal": 0}, text=REPORT)
+    assert 'placeholder="130–170" value="163"' in t and 'placeholder="0–6" value="4.5"' in t
+
+
+def test_invalid_scaled_scores_dropped(seeded):  # TC-003
+    t = draft_page(seeded, {"name": "T", "date": "", "scaled_quant": 15, "scaled_verbal": 200, "scaled_writing": 4.3})
+    assert 'name="ft_quant" inputmode="numeric" placeholder="130–170" value=""' in t and "No score report was found" in t
+
+
+def test_missing_report_notice(seeded):  # TC-004
+    assert "No score report was found" in draft_page(seeded, {"name": "T", "date": ""})

@@ -57,6 +57,27 @@ def fix_topics(out: dict) -> None:
             out.setdefault("insights", []).append(f"Topic counts for {s.get('source') or 'a set'} did not add up and were left blank; fill them in if you want topic stats.")
 
 
+def _score(v, lo: int, hi: int, step: float = 1):
+    try:
+        x = float(v)
+    except (TypeError, ValueError):
+        return 0
+    return x if lo <= x <= hi and (x / step) % 1 == 0 else 0
+
+
+def fix_full_test(out: dict, text: str) -> None:
+    """Keep only valid scaled scores; fill blanks from a score report pasted in the notes (Spec 38)."""
+    ft = dict(out.get("full_test") or {})
+    try:
+        pasted = entry.parse_report(text or "")
+    except entry.EntryError:
+        pasted = {}
+    for key, lo, hi, step in (("scaled_quant", 130, 170, 1), ("scaled_verbal", 130, 170, 1), ("scaled_writing", 0, 6, 0.5)):
+        v = _score(ft.get(key), lo, hi, step) or _score(pasted.get(key), lo, hi, step)
+        ft[key] = int(v) if step == 1 else v
+    out["full_test"] = ft
+
+
 def create_draft(conn: sqlite3.Connection, data_dir: Path, client, text: str, lessons: str, files: list[bytes],
                  question_files: list[bytes] = ()) -> tuple[int, dict]:
     images, saved = smart.read_files([*files, *question_files])  # one cap and one set of limits for both groups
@@ -84,6 +105,7 @@ def create_draft(conn: sqlite3.Connection, data_dir: Path, client, text: str, le
     else:
         raise ai.PlanInvalid(problems)
     fix_topics(out)
+    fix_full_test(out, text)
     out["lessons_typed"] = [x.strip() for x in lessons.splitlines() if x.strip()][:50]
     return smart.store_draft(conn, data_dir, out, text, saved[:n], saved[n:]), out
 
