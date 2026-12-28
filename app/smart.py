@@ -43,6 +43,7 @@ Extract every set you can see. Rules:
 - topics: classify EVERY question into one allowed topic and return counts per topic (the counts must add up to the set total). Use the question content, headings, or labels when visible, and use the learner context below (earlier sets from the same source, topic history) to stay consistent. Mixed sets are the normal case: do not collapse them into one topic. Only if you truly cannot tell, return an empty list; never invent a catch-all topic.
 - errors: one row per wrong answer when the cause can be inferred from the material (careless, content_gap, time_out); otherwise leave the list empty.
 - insights: short factual observations that would help a coach (pace problems, guessing, topics that tripped them up, how it felt).
+- Official full tests: when the pages are sections of ONE official full-length test (for example POWERPREP), return one set per scored section with kind "practice_test" and the same test name in source, and fill `full_test` (name, date, and the scaled scores only if a score report shows them; otherwise 0). Books and chapter drills are never "practice_test".
 - Nothing recognizable: return empty sets.
 Reply with JSON matching the schema."""
 
@@ -226,6 +227,30 @@ def parse_topic_lines(text: str) -> list[dict]:
             raise entry.EntryError({"topics": f"could not read {line!r}; use lines like 'geometry 4/6'"})
         rows.append({"topic": topic, "correct": int(m.group(2)), "total": int(m.group(3))})
     return rows
+
+
+def merge_full_test(cleans: list[dict], misses: list[list[dict]], ft: dict) -> tuple[dict, list[dict]]:
+    """Sections of one official full test -> one result (Spec 37 §4.2). `ft` holds name, date, quant, verbal, writing as strings."""
+    total = sum(s["total"] for c in cleans for s in c["sections"])
+    counts: dict[str, int] = {}
+    sections, errors, topics, offset = [], [], {}, 0
+    for c in cleans:
+        for s in c["sections"]:
+            counts[s["section"]] = counts.get(s["section"], 0) + 1
+            sections.append({**s, "n": counts[s["section"]]})
+        for t in c["topic_results"]:
+            acc = topics.setdefault(t["topic"], {"topic": t["topic"], "correct": 0, "total": 0})
+            acc["correct"] += t["correct"]
+            acc["total"] += t["total"]
+        for e in c["errors"]:
+            errors.append((*e[:3], e[3] + offset, total) if len(e) > 4 and e[3] is not None else e)
+        offset += sum(s["total"] for s in c["sections"])
+    first = cleans[0]
+    probe = entry.validate_result({"date": ft.get("date") or first["date"], "type": "practice_test", "label": ft.get("name") or first["label"] or "",
+                                   "quant1_total": "1", "scaled_quant": ft.get("quant", ""), "scaled_verbal": ft.get("verbal", ""), "scaled_writing": ft.get("writing", "")})
+    merged = {**first, "date": probe["date"], "label": probe["label"], "focus_topic": None, "sections": sections, "topic_results": list(topics.values()),
+              "errors": errors, "scaled_quant": probe["scaled_quant"], "scaled_verbal": probe["scaled_verbal"], "scaled_writing": probe["scaled_writing"]}
+    return merged, [m for ms in misses for m in ms]
 
 
 def build_clean(form: dict, i: int) -> dict:

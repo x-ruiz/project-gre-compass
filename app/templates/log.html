@@ -8,7 +8,13 @@
 {% if draft %}
 <div class="card" style="margin-bottom:16px"><h2>Check what was found</h2>
 <p class="muted">Confirm the facts below. Why each question was missed is worked out for you and appears on the <a href="/insights?view=sets">Insights</a> page after you save. Nothing is saved until you press Save.</p>
-<form method="post" action="/log/smart/save"><input type="hidden" name="artifact_id" value="{{ draft.id }}"><input type="hidden" name="n_sets" value="{{ draft.sets|length }}">
+<form method="post" action="/log/smart/save">
+{% if draft.sets|selectattr('kind','equalto','practice_test')|list %}<div class="bcard"><b>Official full test</b>
+<p class="muted" style="margin:2px 0 6px">The sections below are saved together as one test. Enter the official scaled scores from your score report; they drive your latest score and trend. Leave blank if you do not have them yet, you can add them later on the set page.</p>
+<div class="row"><div><label>Test name</label><input name="ft_name" value="{{ draft.full.name }}"></div><div><label>Date</label><input type="date" name="ft_date" value="{{ draft.full.date }}"></div>
+<div><label>Scaled Quant</label><input name="ft_quant" inputmode="numeric" placeholder="130–170" value="{{ draft.full.quant }}"></div>
+<div><label>Scaled Verbal</label><input name="ft_verbal" inputmode="numeric" placeholder="130–170" value="{{ draft.full.verbal }}"></div>
+<div><label>Writing</label><input name="ft_writing" inputmode="decimal" placeholder="0–6" value="{{ draft.full.writing }}"></div></div></div>{% endif %}<input type="hidden" name="artifact_id" value="{{ draft.id }}"><input type="hidden" name="n_sets" value="{{ draft.sets|length }}">
 {% for s in draft.sets %}{% set i = loop.index0 %}
 <div class="bcard"><label class="done" style="border-style:solid"><input type="checkbox" name="s{{ i }}_keep" value="1" checked><div><b>{{ s.source or ('Set ' ~ loop.index) }}</b><span>Save this set</span></div></label>
 <div class="row"><div><label>Name</label><input name="s{{ i }}_source" value="{{ s.source }}"></div>

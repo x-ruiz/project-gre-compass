@@ -244,3 +244,17 @@ def parse_report(text: str) -> dict:
     if not out:
         raise EntryError({"report": "no scores or section counts recognized; use the manual form"})
     return out
+
+
+def set_scaled(conn: sqlite3.Connection, rid: int, form: dict) -> None:
+    """Add or correct the official scaled scores of an entered full test (Spec 37)."""
+    r = conn.execute("SELECT type, source FROM result WHERE id=?", (rid,)).fetchone()
+    if r is None:
+        raise LookupError(rid)
+    if r["source"] != "entry" or r["type"] != "practice_test":
+        raise EntryError({"scores": "only an entered full test takes scaled scores"})
+    probe = validate_result({"date": date.today().isoformat(), "type": "practice_test", "quant1_total": "1", "scaled_quant": form.get("quant", ""),
+                             "scaled_verbal": form.get("verbal", ""), "scaled_writing": form.get("writing", "")})
+    with conn:
+        conn.execute("UPDATE result SET scaled_quant=?, scaled_verbal=?, scaled_writing=? WHERE id=?",
+                     (probe["scaled_quant"], probe["scaled_verbal"], probe["scaled_writing"], rid))

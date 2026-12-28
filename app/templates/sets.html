@@ -8,6 +8,6 @@
 <a class="tile setcard" href="/sets/{{ c.id }}"><span class="eyebrow">{{ c.date }} · {{ c.type.replace('_',' ') }}{% if c.baseline %} · baseline{% endif %}</span>
 <h3>{{ c.label }}</h3>
 <div class="fig {{ 'good' if c.pct is not none and c.pct>=80 else ('warn' if c.pct is not none and c.pct>=60 else 'bad') if c.pct is not none else '' }}">{% if c.pct is not none %}{{ c.pct }}%{% else %}–{% endif %}</div>
-<p class="muted">{{ c.correct }}/{{ c.total }} correct{% if c.misses %} · {{ c.misses }} miss{{ 'es' if c.misses != 1 }} analyzed{% endif %}</p>
+<p class="muted">{% if c.scaled %}{% for k,v in c.scaled.items() %}<span class="chip">{{ k[0]|upper }} {{ v }}</span> {% endfor %}{% endif %}{{ c.correct }}/{{ c.total }} correct{% if c.misses %} · {{ c.misses }} miss{{ 'es' if c.misses != 1 }} analyzed{% endif %}</p>
 <div class="bar" style="width:100%"><i style="width:{{ c.pct or 0 }}%"></i></div><span class="more">Full breakdown</span></a>{% endfor %}</div></section>{% endfor %}
 {% endblock %}

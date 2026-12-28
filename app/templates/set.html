@@ -41,6 +41,9 @@
 <form method="post" action="/log/result/{{ s.id }}/questions/{{ q }}/delete?back=sets" style="display:inline" onsubmit="return confirm('Remove this question PDF?')"><button class="ghost" title="Remove" style="padding:0 6px">✕</button></form></span>{% endfor %}</div>{% endif %}
 <form method="post" action="/log/result/{{ s.id }}/questions?back=sets" enctype="multipart/form-data"><label>Add question PDFs</label>
 <input type="file" name="question_files" accept="application/pdf" multiple> <p><button class="ghost">Attach</button></p></form>
+{% if s.type == 'practice_test' %}<form method="post" action="/sets/{{ s.id }}/scores"><label>Official scaled scores</label><div class="row">
+<input name="quant" inputmode="numeric" placeholder="Quant 130–170" value="{{ s.scaled.quant or '' }}"><input name="verbal" inputmode="numeric" placeholder="Verbal 130–170" value="{{ s.scaled.verbal or '' }}"><input name="writing" inputmode="decimal" placeholder="Writing 0–6" value="{{ s.scaled.writing or '' }}"></div>
+<p><button class="ghost">Save scores</button></p></form>{% endif %}
 <form method="post" action="/log/result/{{ s.id }}/delete?back=sets" onsubmit="return confirm('Delete this set and its analysis?')"><button class="ghost" style="color:var(--bad)">Delete this set</button></form></div>{% endif %}
 {% if s.work or s.questions %}<div class="tile wide" style="margin-top:16px"><h2>Files</h2><div class="chips">
 {% for w in s.work %}<a class="chip" href="/uploads/{{ w }}" target="_blank">📄 Graded work</a>{% endfor %}{% for q in s.questions %}<a class="chip" href="/uploads/{{ q }}" target="_blank">📘 Questions</a>{% endfor %}</div></div>{% endif %}
